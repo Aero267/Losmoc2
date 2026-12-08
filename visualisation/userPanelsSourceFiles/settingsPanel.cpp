@@ -3,6 +3,7 @@
 #include "..\\..\\logic\\geometryModule\\header\\rectangle.h"
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
+#include "..\\..\\logic\\geometryModule\\header\\domain.h"
 
 #include <iostream>
 #include <QTextEdit>
@@ -62,6 +63,8 @@ void SettingsPanel::processingOfChangedSettingsPanel(const QString &text, Primit
         addPolygonPrimitiveSettings(primitive);
     else if(text == "Импорт")
         addImportPrimitiveSettings(primitive);
+    else if(text == "Область")
+        addDomainPrimitiveSettings(primitive);
     else{}
 }
 
@@ -346,6 +349,32 @@ void SettingsPanel::addLinePrimitiveSettings(Primitive *primitive){
 
     //Обработка кнопки Построить геометрию для раздела settings у примитивов
     connect(buildButton, &QPushButton::clicked, this, &SettingsPanel::buildAllRequested);
+}
+
+void SettingsPanel::addDomainPrimitiveSettings(Primitive *primitive) {
+    clearGroupBox();
+
+    Domain *domain = dynamic_cast<Domain*>(primitive);
+    if (!domain) return;
+
+    QLabel *label = new QLabel("Расчётная область", groupBox);
+    label->setFont(QFont("Segoe UI", 15));
+    groupBoxLayout->addWidget(label, 0, 0);
+
+    QLabel *nameLabel = new QLabel("Название:", groupBox);
+    QLineEdit *labelLineEdit = new QLineEdit(domain->getLabel(), groupBox);
+    groupBoxLayout->addWidget(nameLabel, 1, 0);
+    groupBoxLayout->addWidget(labelLineEdit, 1, 1);
+
+    QLabel *infoLabel = new QLabel(
+        "Область создана булевой операцией.\n"
+        "Редактирование её геометрии пока недоступно.", groupBox);
+    infoLabel->setWordWrap(true);
+    groupBoxLayout->addWidget(infoLabel, 2, 0, 1, 2);
+
+    connect(labelLineEdit, &QLineEdit::textChanged, domain, &Domain::setLabel);
+    connect(labelLineEdit, &QLineEdit::textChanged,
+            this, &SettingsPanel::changeLabelPrimitiveOnListWidget);
 }
 
 void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive){

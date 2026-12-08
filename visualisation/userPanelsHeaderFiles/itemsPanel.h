@@ -18,6 +18,7 @@ signals:
     void primitiveIsChecked(const QString &text, Primitive *primitive);
     void primitivesChanged();       // для авто-пересборки графики
     void noPrimitiveSelected();     // для очистки панели настроек
+    void listSelectionChanged(const QList<Primitive*> &selectedPrimitives);
 
 public slots:
     void addPrimitive(const QString &text, const QIcon &icon);
@@ -26,9 +27,12 @@ public slots:
     void updateListWidget();
     void deletePrimitive(QListWidgetItem *item);
     void deleteSelectedPrimitive();
+    void performSubtractOperation();
+    void selectPrimitives(const QList<Primitive*> &primitives);
 
 private slots:
     void showContextMenu(const QPoint &pos);
+    void onListSelectionChanged();
 
 private:
     QListWidget *itemsListWidget;

@@ -3,7 +3,9 @@
 #include "..\\..\\logic\\geometryModule\\header\\rectangle.h"
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
+#include "..\\..\\logic\\geometryModule\\header\\domain.h"
 
+#include <QPainterPath>
 #include <QVBoxLayout>
 #include <QMenu>
 #include <QShortcut>
@@ -20,12 +22,13 @@ void ItemsPanel::setupUI(){
 
     itemsListWidget = new LosmocListWidget(this);
     itemsListWidget->setMinimumSize(QSize(200, 650));
-    itemsListWidget->setSelectionMode(QListWidget::SingleSelection);
+    itemsListWidget->setSelectionMode(QListWidget::ExtendedSelection);
 
     itemsPanelLayout->addWidget(itemsListWidget);
 
     connect(itemsListWidget, &QListWidget::currentItemChanged, this, &ItemsPanel::itemIsChecked);
     connect(itemsListWidget, &QListWidget::itemChanged, this, &ItemsPanel::changePrimitiveName);
+    connect(itemsListWidget, &QListWidget::itemSelectionChanged, this, &ItemsPanel::onListSelectionChanged);
 
     setupContextMenu();
 }
@@ -193,4 +196,120 @@ void ItemsPanel::itemIsChecked(QListWidgetItem *current, QListWidgetItem *previo
         emit primitiveIsChecked(tr("Круг"), dynamic_cast<Circle*>(geometryItemsList[index]));
     else if (geometryItemsList[index]->getClassType() == "Линия")
         emit primitiveIsChecked(tr("Линия"), dynamic_cast<Line*>(geometryItemsList[index]));
+    else if (geometryItemsList[index]->getClassType() == "Область")
+        emit primitiveIsChecked(tr("Область"), dynamic_cast<Domain*>(geometryItemsList[index]));
+}
+
+void ItemsPanel::performSubtractOperation() {
+    QList<QListWidgetItem*> selectedItems = itemsListWidget->selectedItems();
+
+    if (selectedItems.size() != 2) {
+        QMessageBox::warning(this, "Ошибка",
+            "Для операции вычитания необходимо выделить ровно 2 элемента.");
+        return;
+    }
+
+    int index1 = itemsListWidget->row(selectedItems[0]);
+    int index2 = itemsListWidget->row(selectedItems[1]);
+    if (index1 < 0 || index1 >= geometryItemsList.size()) return;
+    if (index2 < 0 || index2 >= geometryItemsList.size()) return;
+
+    Primitive *p1 = geometryItemsList[index1];
+    Primitive *p2 = geometryItemsList[index2];
+
+    if (p1->getClassType() == "Линия" || p2->getClassType() == "Линия") {
+        QMessageBox::warning(this, "Ошибка", "Линии не имеют площади.");
+        return;
+    }
+    if (p1->getClassType() == "Область" || p2->getClassType() == "Область") {
+        QMessageBox::warning(this, "Ошибка",
+            "Операции над областями будут добавлены позже. Выберите два простых примитива.");
+        return;
+    }
+
+    QPainterPath path1 = p1->getPath();
+    QPainterPath path2 = p2->getPath();
+
+    if (path1.isEmpty() || path2.isEmpty()) {
+        QMessageBox::warning(this, "Ошибка",
+            "Одна из фигур имеет нулевую площадь. Задайте размеры и нажмите Build all.");
+        return;
+    }
+
+    // База — та фигура, у которой bounding box больше по площади
+    QRectF bb1 = path1.boundingRect();
+    QRectF bb2 = path2.boundingRect();
+    double area1 = bb1.width() * bb1.height();
+    double area2 = bb2.width() * bb2.height();
+
+    Primitive *base       = (area1 >= area2) ? p1 : p2;
+    Primitive *subtrahend = (area1 >= area2) ? p2 : p1;
+
+    QPainterPath result = base->getPath().subtracted(subtrahend->getPath());
+
+    if (result.isEmpty()) {
+        QMessageBox::warning(this, "Ошибка",
+            "Результат вычитания пуст (круг полностью перекрыл прямоугольник?).");
+        return;
+    }
+
+    // Уникальное имя для новой области
+    int domainCount = 0;
+    for (Primitive *p : geometryItemsList)
+        if (p->getClassType() == "Область") domainCount++;
+
+    Domain *newDomain = new Domain(QString("Область %1").arg(domainCount + 1), result);
+
+    // Удаляем старые примитивы, добавляем новую область
+    itemsListWidget->blockSignals(true);
+
+    int highIndex = qMax(index1, index2);
+    int lowIndex  = qMin(index1, index2);
+
+    Primitive *old1 = geometryItemsList.takeAt(highIndex);
+    delete itemsListWidget->takeItem(highIndex);   // QListWidgetItem — безопасно удалять сразу
+    old1->deleteLater();                            // примитив удалится после текущего события
+
+    Primitive *old2 = geometryItemsList.takeAt(lowIndex);
+    delete itemsListWidget->takeItem(lowIndex);
+    old2->deleteLater();
+
+    geometryItemsList.append(newDomain);
+    QListWidgetItem *newItem = new QListWidgetItem(newDomain->getLabel());
+    newItem->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+    itemsListWidget->addItem(newItem);
+
+    itemsListWidget->blockSignals(false);
+
+    itemsListWidget->setCurrentItem(newItem); // вызовет itemIsChecked → настройки
+    emit primitivesChanged();                  // пересоберет графику
+}
+
+void ItemsPanel::onListSelectionChanged() {
+    QList<Primitive*> selected;
+    for (QListWidgetItem *item : itemsListWidget->selectedItems()) {
+        int index = itemsListWidget->row(item);
+        if (index >= 0 && index < geometryItemsList.size()) {
+            selected.append(geometryItemsList[index]);
+        }
+    }
+    emit listSelectionChanged(selected);
+}
+
+void ItemsPanel::selectPrimitives(const QList<Primitive*> &primitives) {
+    itemsListWidget->blockSignals(true); // Блокируем сигналы, чтобы избежать зацикливания
+    itemsListWidget->clearSelection();
+    for (Primitive *p : primitives) {
+        int index = geometryItemsList.indexOf(p);
+        if (index >= 0 && itemsListWidget->item(index)) {
+            itemsListWidget->item(index)->setSelected(true);
+        }
+    }
+    itemsListWidget->blockSignals(false);
+
+    // Обновляем панель настроек на последний выбранный элемент
+    if (!primitives.isEmpty()) {
+        int idx = geometryItemsList.indexOf(primitives.last());
+        if (idx >= 0) itemsListWidget->setCurrentRow(idx);
+    }
 }

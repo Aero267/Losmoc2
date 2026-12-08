@@ -94,6 +94,8 @@ void  MainWindow::createCentralWidget(){
     connect(upToolBar, &UpToolBar::polygonToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
     connect(upToolBar, &UpToolBar::importToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
 
+    connect(upToolBar, &UpToolBar::subtractToolBarActionTriggered, itemsPanel, &ItemsPanel::performSubtractOperation);
+
     //##############################################################################################
 
     //####################################### Для centralWindow #######################################
@@ -141,10 +143,9 @@ void  MainWindow::createCentralWidget(){
     rightWindowLayout->addWidget(graphicPanel);
     rightWindowLayout->addWidget(logPanel);
 
-    connect(settings, &SettingsPanel::buildAllRequested,
-            this, [this]() {
-                graphicPanel->buildAll(itemsPanel->getAllPrimitives());
-            });
+    connect(settings, &SettingsPanel::buildAllRequested,this, [this]() {graphicPanel->buildAll(itemsPanel->getAllPrimitives());});
+    connect(graphicPanel, &GraphicPanel::graphicsSelectionChanged, itemsPanel, &ItemsPanel::selectPrimitives);
+    connect(itemsPanel, &ItemsPanel::listSelectionChanged, graphicPanel, &GraphicPanel::selectPrimitives);
 
     //##############################################################################################
 }

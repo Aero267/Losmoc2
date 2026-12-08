@@ -16,6 +16,7 @@ void UpToolBar::setupUI(){
     lineToolBarAction = new QAction(QIcon(*lineIcon), tr("Линия"));
     polygonToolBarAction = new QAction(QIcon(*polygonIcon), tr("Полигон"));
     importToolBarAction = new QAction(QIcon(*importIcon), tr("Импорт"));
+    subtractToolBarAction = new QAction(QIcon(*substractIcon),"Вычитание");
 
     //прослушиваем нажатия на каждый элемент верхней панели инструментов
     connect(squareToolBarAction, &QAction::triggered, this, &UpToolBar::onSquareToolBarActionClicked);
@@ -24,6 +25,7 @@ void UpToolBar::setupUI(){
     connect(lineToolBarAction, &QAction::triggered, this, &UpToolBar::onLineToolBarActionClicked);
     connect(polygonToolBarAction, &QAction::triggered, this, &UpToolBar::onPolygonToolBarActionClicked);
     connect(importToolBarAction, &QAction::triggered, this, &UpToolBar::onImportToolBarActionClicked);
+    connect(subtractToolBarAction, &QAction::triggered, this, [this]() { emit subtractToolBarActionTriggered(); });
 }
 
 //Сигналы нажатия для инструментов раздела geometry
@@ -55,6 +57,9 @@ void UpToolBar::addGeometryActions(){
     this->addAction(lineToolBarAction);
     this->addAction(polygonToolBarAction);
     this->addAction(importToolBarAction);
+
+    this->addSeparator(); // Визуально отделим фигуры от операций
+    this->addAction(subtractToolBarAction); // <--- НОВОЕ
 }
 void UpToolBar::addMaterialActions(){
     this->clear();

@@ -16,6 +16,9 @@ public:
     double getX();
     double getY();
     double getRotation();
+
+    QPainterPath getPath() const override;
+
 public slots:
     void setType(QString t);
     void setSideLength(double sl);

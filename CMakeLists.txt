@@ -48,6 +48,13 @@ qt_add_executable(Losmoc
     logic/geometryModule/header/line.h
     logic/geometryModule/source/line.cpp
     style.qss
+    logic/geometryModule/header/domain.h
+    logic/geometryModule/source/domain.cpp
+    visualisation/userWidgetsHeaderFiles/gridGraphicsView.h
+    visualisation/userWidgetsSourceFiles/gridGraphicsView.cpp
+
+
+
 
 )
 

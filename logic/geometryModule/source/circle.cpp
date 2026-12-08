@@ -28,3 +28,29 @@ double Circle::getX(){return x;}
 double Circle::getY(){return y;}
 double Circle::getRotation(){return rotation;}
 
+QPainterPath Circle::getPath() const {
+    QPainterPath path;
+    if (radius <= 0) return path;
+
+    double cx, cy;
+    if (center == "В центре") {
+        cx = x;
+        cy = -y;
+    } else {
+        cx = x + radius;
+        cy = -y - radius;
+    }
+
+    double sector = sectorAngle;
+    if (sector <= 0 || sector >= 360) {
+        path.addEllipse(QPointF(cx, cy), radius, radius);
+    } else {
+        // Сектор
+        path.moveTo(cx, cy);
+        path.arcTo(QRectF(cx - radius, cy - radius, 2 * radius, 2 * radius), rotation, sector);
+        path.closeSubpath();
+    }
+
+    return path;
+}
+

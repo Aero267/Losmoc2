@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QPainterPath>
 
 class Primitive: public QObject{
 
@@ -14,6 +15,8 @@ public:
     virtual QString getClassType(){return QString("");}
     void setLabel(QString l){label=l;}
     QString getLabel(){return label;}
+
+    virtual QPainterPath getPath() const { return QPainterPath(); }
 protected:
     QString label;
 };

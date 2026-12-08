@@ -18,6 +18,8 @@ public:
     double getY();
     double getRotation();
 
+    QPainterPath getPath() const override;
+
 public slots:
     void setType(QString t);
     void setRadius(double r);

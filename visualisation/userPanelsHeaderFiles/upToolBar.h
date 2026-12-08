@@ -17,6 +17,7 @@ signals:
     void lineToolBarActionTriggered(const QString &text, const QIcon &icon);
     void polygonToolBarActionTriggered(const QString &text, const QIcon &icon);
     void importToolBarActionTriggered(const QString &text, const QIcon &icon);
+    void subtractToolBarActionTriggered();
 public slots:
     //geometry
     void onSquareToolBarActionClicked();
@@ -40,6 +41,7 @@ private:
     QAction *lineToolBarAction;
     QAction *polygonToolBarAction;
     QAction *importToolBarAction;
+    QAction *subtractToolBarAction;
 
     QPixmap *squareIcon = new QPixmap("icons\\geometry\\square.png");
     QPixmap *rectangleIcon = new QPixmap("icons\\geometry\\rectangle.png");
@@ -47,6 +49,7 @@ private:
     QPixmap *lineIcon = new QPixmap("icons\\geometry\\line.png");
     QPixmap *polygonIcon = new QPixmap("icons\\geometry\\polygon.png");
     QPixmap *importIcon = new QPixmap("icons\\geometry\\import.png");
+    QPixmap *substractIcon = new QPixmap("icons\\geometry\\substract.png");
 
     void setupUI();
 };

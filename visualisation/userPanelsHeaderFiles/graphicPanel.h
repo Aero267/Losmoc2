@@ -5,6 +5,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QList>
+#include <QHash>
 #include <QResizeEvent>
 #include "..\\..\\logic\\geometryModule\\header\\primitive.h"
 
@@ -12,6 +13,8 @@ class Square;
 class Rectangle;
 class Circle;
 class Line;
+class Domain;
+class GridGraphicsView;
 
 class GraphicPanel : public QWidget {
     Q_OBJECT
@@ -20,9 +23,16 @@ public:
 
 public slots:
     void buildAll(const QList<Primitive*> &primitives);
+    void selectPrimitives(const QList<Primitive*> &primitives);
+
+signals:
+    void graphicsSelectionChanged(const QList<Primitive*> &selectedPrimitives);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+
+private slots:
+    void onSceneSelectionChanged();
 
 private:
     void setupUI();
@@ -30,10 +40,13 @@ private:
     void buildRectangle(Rectangle *rectangle);
     void buildCircle(Circle *circle);
     void buildLine(Line *line);
+    void buildDomain(Domain *domain);
     void fitViewToItems();
+    void updateSelectionVisuals();
 
     QGraphicsScene *scene;
-    QGraphicsView  *view;
+    GridGraphicsView *view;
+    QHash<QGraphicsItem*, Primitive*> itemMap;
 };
 
 #endif // GRAPHICPANEL_H

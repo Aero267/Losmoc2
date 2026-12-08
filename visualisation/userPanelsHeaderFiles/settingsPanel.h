@@ -22,6 +22,7 @@ public slots:
     void addLinePrimitiveSettings(Primitive* primitive);
     void addPolygonPrimitiveSettings(Primitive* primitive);
     void addImportPrimitiveSettings(Primitive* primitive);
+    void addDomainPrimitiveSettings(Primitive* primitive);
 
     void clearSettings();
 signals:

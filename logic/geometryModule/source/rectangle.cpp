@@ -28,3 +28,26 @@ double Rectangle::getX(){return x;}
 double Rectangle::getY(){return y;}
 double Rectangle::getRotation(){return rotation;}
 
+QPainterPath Rectangle::getPath() const {
+    QPainterPath path;
+    if (width <= 0 || height <= 0) return path;
+
+    double sceneX, sceneY;
+    if (center == "В центре") {
+        sceneX = x - width / 2.0;
+        sceneY = -y - height / 2.0;
+    } else {
+        sceneX = x;
+        sceneY = -y - height;
+    }
+
+    path.addRect(sceneX, sceneY, width, height);
+
+    QTransform transform;
+    transform.translate(sceneX + width/2.0, sceneY + height/2.0);
+    transform.rotate(rotation);
+    transform.translate(-(sceneX + width/2.0), -(sceneY + height/2.0));
+
+    return transform.map(path);
+}
+

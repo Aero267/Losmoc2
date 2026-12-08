@@ -25,3 +25,29 @@ double Square::getX(){return x;}
 double Square::getY(){return y;}
 double Square::getRotation(){return rotation;}
 
+QPainterPath Square::getPath() const{
+    QPainterPath path;
+    double s = sideLength;
+    if (s <= 0) return path;
+
+    // Логика позиционирования (совпадает с тем, как мы рисуем в GraphicPanel)
+    double sceneX, sceneY;
+    if (center == "В центре") {
+        sceneX = x - s / 2.0;
+        sceneY = -y - s / 2.0;
+    } else {
+        sceneX = x;
+        sceneY = -y - s;
+    }
+
+    path.addRect(sceneX, sceneY, s, s);
+
+    // Учитываем вращение
+    QTransform transform;
+    transform.translate(sceneX + s/2.0, sceneY + s/2.0);
+    transform.rotate(rotation);
+    transform.translate(-(sceneX + s/2.0), -(sceneY + s/2.0));
+
+    return transform.map(path);
+}
+
