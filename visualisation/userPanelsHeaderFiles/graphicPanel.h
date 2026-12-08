@@ -24,6 +24,7 @@ public:
 public slots:
     void buildAll(const QList<Primitive*> &primitives);
     void selectPrimitives(const QList<Primitive*> &primitives);
+    void resetView(); // Сброс вида (кнопка)
 
 signals:
     void graphicsSelectionChanged(const QList<Primitive*> &selectedPrimitives);
@@ -47,6 +48,7 @@ private:
     QGraphicsScene *scene;
     GridGraphicsView *view;
     QHash<QGraphicsItem*, Primitive*> itemMap;
+    bool manualView = false; // Флаг: пользователь сам зумил/двигал
 };
 
 #endif // GRAPHICPANEL_H
