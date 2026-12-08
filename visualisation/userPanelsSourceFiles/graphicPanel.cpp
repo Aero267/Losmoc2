@@ -38,51 +38,44 @@ void GraphicPanel::setupUI() {
     view->setBackgroundBrush(QColor("#1e1e1e"));
     view->setAlignment(Qt::AlignCenter);
     view->setDragMode(QGraphicsView::NoDrag);
-
     view->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     view->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
-    // --- Кнопка сброса вида ---
-    QToolButton *resetBtn = new QToolButton(this);
+    // Слой для графика (занимает всё пространство)
+    QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(view);
+    setLayout(layout);
 
-    // Загружаем вашу иконку. Если её нет — используем стандартную.
-    QIcon customIcon("icons/zoom_extents.png"); // <-- Укажите точное имя вашего файла
+    // --- Кнопка сброса вида ---
+    resetBtn = new QToolButton(this); // Родитель - сам GraphicPanel, а не layout
+
+    QIcon customIcon("icons/zoom_extents.png");
     if (customIcon.isNull()) {
         customIcon = style()->standardIcon(QStyle::SP_BrowserReload);
-        qDebug() << "Внимание: иконка icons/fit.png не найдена. Используется стандартная.";
+        qDebug() << "Внимание: иконка icons/zoom_extents.png не найдена. Используется стандартная.";
     }
 
     resetBtn->setIcon(customIcon);
-    resetBtn->setIconSize(QSize(24, 24)); // Размер иконки
-    resetBtn->setFixedSize(34, 34);       // Размер самой кнопки
-    resetBtn->setToolTip("Показать всё (Сброс вида)");
+    resetBtn->setIconSize(QSize(24, 24));
+    resetBtn->setFixedSize(34, 34);
+    resetBtn->setToolTip("Показать всё");
     resetBtn->setCursor(Qt::PointingHandCursor);
 
-    // Стилизуем кнопку под тёмную тему, чтобы она выделялась
     resetBtn->setStyleSheet(
         "QToolButton {"
         "  background-color: #2d2d30;"
-        "  border: 1px solid #555555;"
+        "  border: 1px solid #777777;" // Сделал рамку чуть светлее для контраста
         "  border-radius: 4px;"
         "}"
-        "QToolButton:hover {"
-        "  background-color: #3e3e42;"
-        "  border-color: #777777;"
-        "}"
-        "QToolButton:pressed {"
-        "  background-color: #1e1e1e;"
-        "}"
+        "QToolButton:hover { background-color: #3e3e42; }"
+        "QToolButton:pressed { background-color: #1e1e1e; }"
     );
+
     connect(resetBtn, &QToolButton::clicked, this, &GraphicPanel::resetView);
 
-    // --- Компоновка ---
-    QGridLayout *layout = new QGridLayout(this);
-    // Отступы: слева/снизу 0, справа/сверху 10 (чтобы кнопка не прилипала к краям)
-    layout->setContentsMargins(0, 10, 10, 0);
-
-    layout->addWidget(view, 0, 0);
-    // Кладем кнопку в тот же угол, выравниваем по правому верхнему краю
-    layout->addWidget(resetBtn, 0, 0, Qt::AlignTop | Qt::AlignRight);
+    // Важно: поднимаем кнопку на самый верхний слой, чтобы она была поверх view
+    resetBtn->raise();
 
     connect(scene, &QGraphicsScene::selectionChanged, this, &GraphicPanel::onSceneSelectionChanged);
     connect(view, &GridGraphicsView::viewChanged, this, [this]() { manualView = true; });
@@ -131,7 +124,16 @@ void GraphicPanel::fitViewToItems() {
 
 void GraphicPanel::resizeEvent(QResizeEvent *event) {
     QWidget::resizeEvent(event);
+
     if (!manualView) fitViewToItems();
+
+    // Позиционируем кнопку вручную
+    if (resetBtn) {
+        int margin = 10;
+        int x = width() - resetBtn->width() - margin;
+        int y = margin;
+        resetBtn->move(x, y);
+    }
 }
 
 void GraphicPanel::resetView() {

@@ -1,13 +1,15 @@
 #ifndef GRAPHICPANEL_H
 #define GRAPHICPANEL_H
 
+#include "..\\..\\logic\\geometryModule\\header\\primitive.h"
+
 #include <QWidget>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QList>
 #include <QHash>
 #include <QResizeEvent>
-#include "..\\..\\logic\\geometryModule\\header\\primitive.h"
+#include <QToolButton>
 
 class Square;
 class Rectangle;
@@ -47,6 +49,7 @@ private:
 
     QGraphicsScene *scene;
     GridGraphicsView *view;
+    QToolButton *resetBtn;
     QHash<QGraphicsItem*, Primitive*> itemMap;
     bool manualView = false; // Флаг: пользователь сам зумил/двигал
 };
