@@ -228,24 +228,29 @@ void GridGraphicsView::setMesh(Mesh *mesh) {
 }
 
 void GridGraphicsView::drawForeground(QPainter *painter, const QRectF &rect) {
-    if (!currentMesh) return;
-
-    const QList<MeshNode> nodes = currentMesh->getNodes();
-    if (nodes.isEmpty()) return;
+    if (!currentMesh || currentMesh->isEmpty()) return;
 
     painter->save();
-    painter->resetTransform(); // рисуем в экранных пикселях — размер узла не зависит от зума
+    painter->resetTransform(); // рисуем в экранных пикселях
 
-    const QBrush activeBrush(QColor("#4ec9b0"));   // бирюзовый — активный узел
-    const QBrush inactiveBrush(QColor("#444444")); // тёмно-серый — вырезанный узел
+    const QBrush activeBrush(QColor("#4ec9b0"));   // бирюзовый — активный
+    const QBrush inactiveBrush(QColor("#444444")); // тёмно-серый — вырезанный
 
-    for (const MeshNode &n : nodes) {
-        const QPointF scenePt(n.x, n.y);
-        if (!rect.contains(scenePt)) continue; // пропускаем то, что не в кадре (оптимизация)
+    const int nx = currentMesh->getNx();
+    const int ny = currentMesh->getNy();
 
-        const QPointF sp = mapFromScene(scenePt);
-        painter->fillRect(QRectF(sp.x() - 1.5, sp.y() - 1.5, 3.0, 3.0),
-                          n.isActive ? activeBrush : inactiveBrush);
+    for (int i = 0; i < nx; ++i) {
+        for (int j = 0; j < ny; ++j) {
+            const MeshNode *n = currentMesh->at(i, j);
+            if (!n) continue;
+
+            const QPointF scenePt(n->x, n->y);
+            if (!rect.contains(scenePt)) continue; // за кадром — пропускаем
+
+            const QPointF sp = mapFromScene(scenePt);
+            painter->fillRect(QRectF(sp.x() - 1.5, sp.y() - 1.5, 3.0, 3.0),
+                              n->isActive ? activeBrush : inactiveBrush);
+        }
     }
 
     painter->restore();
