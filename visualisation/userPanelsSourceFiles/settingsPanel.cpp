@@ -4,6 +4,7 @@
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
 #include "..\\..\\logic\\geometryModule\\header\\domain.h"
+#include "..\\..\\logic\\geometryModule\\header\\mesh.h"
 
 #include <iostream>
 #include <QTextEdit>
@@ -395,5 +396,61 @@ void SettingsPanel::clearSettings(){
     groupBoxLayout->addWidget(beginSettingsPanelLabel);
 
     buildButton = nullptr;
+}
+
+void SettingsPanel::showDefaultSettings() {
+    currentMesh = nullptr;
+    clearGroupBox();
+
+    QLabel *label = new QLabel("Панель настроек", groupBox);
+    label->setAlignment(Qt::AlignCenter);
+    groupBoxLayout->addWidget(label);
+}
+
+void SettingsPanel::showMeshSettings(Mesh *mesh) {
+    if (!mesh) return;
+    currentMesh = mesh;
+    clearGroupBox();
+
+    buildButton = new LosmocPushButton("Построить сетку", groupBox);
+    buildButton->setObjectName("buildButton");
+    groupBoxLayout->addWidget(buildButton, 0, 1);
+
+    QLabel *title = new QLabel("Сетка (МКР)", groupBox);
+    title->setFont(QFont("Segoe UI", 15));
+    groupBoxLayout->addWidget(title, 0, 0);
+
+    QLabel *dxLabel = new QLabel("Шаг по X (dx):", groupBox);
+    QDoubleSpinBox *dxSpin = new QDoubleSpinBox(groupBox);
+    dxSpin->setRange(0.001, 100.0);
+    dxSpin->setDecimals(3);
+    dxSpin->setValue(mesh->getDx());
+
+    QLabel *dyLabel = new QLabel("Шаг по Y (dy):", groupBox);
+    QDoubleSpinBox *dySpin = new QDoubleSpinBox(groupBox);
+    dySpin->setRange(0.001, 100.0);
+    dySpin->setDecimals(3);
+    dySpin->setValue(mesh->getDy());
+
+    groupBoxLayout->addWidget(dxLabel, 1, 0);
+    groupBoxLayout->addWidget(dxSpin, 1, 1);
+    groupBoxLayout->addWidget(dyLabel, 2, 0);
+    groupBoxLayout->addWidget(dySpin, 2, 1);
+
+    QLabel *hint = new QLabel(
+        "Сетка построится по всем имеющимся расчётным областям.\n"
+        "Узлы внутри вырезанных отверстий будут исключены.",
+        groupBox);
+    hint->setWordWrap(true);
+    groupBoxLayout->addWidget(hint, 3, 0, 1, 2);
+
+    connect(dxSpin, &QDoubleSpinBox::valueChanged, this, [mesh](double val) {
+        if (mesh) mesh->setDx(val);
+    });
+    connect(dySpin, &QDoubleSpinBox::valueChanged, this, [mesh](double val) {
+        if (mesh) mesh->setDy(val);
+    });
+    connect(buildButton, &QPushButton::clicked,
+            this, &SettingsPanel::meshBuildRequested);
 }
 

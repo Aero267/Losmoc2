@@ -163,22 +163,56 @@ void GraphicPanel::selectPrimitives(const QList<Primitive*> &primitives) {
 }
 
 void GraphicPanel::updateSelectionVisuals() {
-    for (auto it = itemMap.begin(); it != itemMap.end(); ++it) {
-        QGraphicsItem *item = it.key();
-        Primitive    *prim = it.value();
+    // Проходим по всем элементам сцены
+    for (QGraphicsItem *item : scene->items()) {
+        Primitive *prim = itemMap.value(item, nullptr);
         bool selected = item->isSelected();
 
-        // Линия
+        // Если элемента нет в itemMap, проверяем привязку через data(1)
+        if (!prim) {
+            QVariant var = item->data(1);
+            if (var.isValid()) {
+                Domain *dom = static_cast<Domain*>(var.value<void*>());
+                // Находим заливку этой области, чтобы узнать, выделена ли она
+                for (auto it = itemMap.begin(); it != itemMap.end(); ++it) {
+                    if (it.value() == dom && it.key()->isSelected()) {
+                        selected = true;
+                        break;
+                    }
+                }
+                prim = dom; // притворяемся, что это Domain для дальнейшей логики
+            }
+        }
+
+        if (!prim) continue;
+
+        // --- Линии (рёбра области или обычные Line) ---
         if (auto *ln = dynamic_cast<QGraphicsLineItem*>(item)) {
             QPen pen = ln->pen();
-            pen.setColor(selected ? kSelectedFill : kOutlineOnly);
-            pen.setWidth(selected ? 3 : 2);
+            // Если это ребро области (есть data(1) и prim это Domain)
+            if (prim->getClassType() == "Область") {
+                pen.setColor(selected ? QColor("#2d6ca3") : QColor("#7fb8e6"));
+                pen.setWidth(selected ? 3 : 2);
+            } else {
+                // Обычная линия
+                pen.setColor(selected ? kSelectedFill : kOutlineOnly);
+                pen.setWidth(selected ? 3 : 2);
+            }
             pen.setCosmetic(true);
             ln->setPen(pen);
             continue;
         }
 
-        // Все «заливочные» фигуры (в т.ч. Domain)
+        // --- Точки (вершины области) ---
+        if (auto *ell = dynamic_cast<QGraphicsEllipseItem*>(item)) {
+            // Если это не обычный круг, а точка области (нет данных о заливке)
+            if (!item->data(0).isValid() && prim->getClassType() == "Область") {
+                ell->setBrush(selected ? QColor("#2d6ca3") : QColor("#ffffff"));
+            }
+            // Если это обычный круг, он обрабатывается ниже
+        }
+
+        // --- Заливки (Domain, Square, Rectangle, Circle) ---
         if (auto *shape = dynamic_cast<QAbstractGraphicsShapeItem*>(item)) {
             QPen pen = shape->pen();
             pen.setWidth(selected ? 2 : 1);
@@ -319,9 +353,56 @@ void GraphicPanel::buildDomain(Domain *domain) {
     QPainterPath path = domain->getPath();
     if (path.isEmpty()) return;
 
-    QGraphicsPathItem *item = new QGraphicsPathItem(path);
-    item->setData(0, false); // не используем этот флаг для Domain
-    item->setFlag(QGraphicsItem::ItemIsSelectable);
-    scene->addItem(item);
-    itemMap.insert(item, domain);
+    QList<Vertex> vertices = domain->getVertices();
+    QList<Edge> edges = domain->getEdges();
+
+    // 1. Заливка (основа)
+    QGraphicsPathItem *fillItem = new QGraphicsPathItem(path);
+    fillItem->setData(0, false);
+    fillItem->setFlag(QGraphicsItem::ItemIsSelectable);
+    scene->addItem(fillItem);
+    itemMap.insert(fillItem, domain);
+
+    // 2. Рёбра
+    QPen edgePen(QColor("#7fb8e6"));
+    edgePen.setCosmetic(true);
+    edgePen.setWidth(2);
+
+    for (const Edge &edge : edges) {
+        if (edge.v1 >= 0 && edge.v1 < vertices.size() && edge.v2 >= 0 && edge.v2 < vertices.size()) {
+            QPointF p1 = vertices[edge.v1].pos;
+            QPointF p2 = vertices[edge.v2].pos;
+            QGraphicsLineItem *lineItem = new QGraphicsLineItem(p1.x(), p1.y(), p2.x(), p2.y());
+            lineItem->setPen(edgePen);
+            lineItem->setFlag(QGraphicsItem::ItemIsSelectable, false); // не выделяем отдельно
+            scene->addItem(lineItem);
+
+            // Привязываем ребро к Domain, чтобы менять его цвет при выделении
+            lineItem->setData(1, QVariant::fromValue((void*)domain));
+        }
+    }
+
+    // 3. Вершины (точки)
+    QPen vertexPen(Qt::NoPen);
+    QBrush vertexBrush(QColor("#ffffff"));
+
+    // Размер точки: 5 см в координатах сцены (настроим, если будет слишком мелко/крупно)
+    double r = 0.05;
+
+    for (const Vertex &v : vertices) {
+        QGraphicsEllipseItem *pointItem = new QGraphicsEllipseItem(v.pos.x() - r, v.pos.y() - r, r*2, r*2);
+        pointItem->setPen(vertexPen);
+        pointItem->setBrush(vertexBrush);
+        pointItem->setFlag(QGraphicsItem::ItemIsSelectable, false);
+        scene->addItem(pointItem);
+
+        pointItem->setData(1, QVariant::fromValue((void*)domain));
+    }
+
+    // Вызываем обновление визуала, чтобы применить текущие цвета (серый/синий)
+    updateSelectionVisuals();
+}
+
+void GraphicPanel::showMesh(Mesh *mesh) {
+    view->setMesh(mesh);
 }

@@ -67,12 +67,12 @@ void UpToolBar::addMaterialActions(){
 void UpToolBar::addPhysicsActions(){
     this->clear();
 }
-void UpToolBar::addMeshActions(){
-    this->clear();
-}
 void UpToolBar::addStudyActions(){
     this->clear();
 }
 void UpToolBar::addResultsActions(){
+    this->clear();
+}
+void UpToolBar::addMeshActions(){
     this->clear();
 }

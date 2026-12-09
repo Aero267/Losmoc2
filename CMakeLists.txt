@@ -52,6 +52,8 @@ qt_add_executable(Losmoc
     logic/geometryModule/source/domain.cpp
     visualisation/userWidgetsHeaderFiles/gridGraphicsView.h
     visualisation/userWidgetsSourceFiles/gridGraphicsView.cpp
+    logic/geometryModule/header/mesh.h
+    logic/geometryModule/source/mesh.cpp
 
 
 

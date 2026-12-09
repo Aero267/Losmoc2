@@ -8,6 +8,8 @@
 #include <QGridLayout>
 #include <QFormLayout>
 
+class Mesh;
+
 class SettingsPanel: public QWidget{
     Q_OBJECT
 public:
@@ -24,15 +26,20 @@ public slots:
     void addImportPrimitiveSettings(Primitive* primitive);
     void addDomainPrimitiveSettings(Primitive* primitive);
 
+    void showMeshSettings(Mesh *mesh);
+    void showDefaultSettings();
+
     void clearSettings();
 signals:
     void labelOfPrimitiveIsChanged();
     void buildAllRequested();
+    void meshBuildRequested();
 private:
 
     QGridLayout *groupBoxLayout;
     QGroupBox *groupBox;
     LosmocPushButton *buildButton;
+    Mesh *currentMesh = nullptr;
 
     void setupUI();
     void clearGroupBox();

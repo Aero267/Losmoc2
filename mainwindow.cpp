@@ -1,5 +1,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include "logic/geometryModule/header/mesh.h"
+#include "logic/geometryModule/header/primitive.h"
 
 #include <QSplitter>
 #include <QVBoxLayout>
@@ -7,6 +9,9 @@
 #include <QTextEdit>
 #include <QLineEdit>
 #include <QGroupBox>
+#include <QMessageBox>
+#include <QDebug>
+#include <QPainterPath>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -19,6 +24,7 @@ MainWindow::MainWindow(QWidget *parent)
     setMinimumWidth(900);
     createMenu();
     createToolBars();
+    globalMesh = new Mesh();
     createCentralWidget();
 
 }
@@ -117,14 +123,10 @@ void  MainWindow::createCentralWidget(){
     //обработка удаления примитива
 
     // Пустой список → очистить панель настроек
-    connect(itemsPanel, &ItemsPanel::noPrimitiveSelected,
-            settings, &SettingsPanel::clearSettings);
+    connect(itemsPanel, &ItemsPanel::noPrimitiveSelected,settings, &SettingsPanel::clearSettings);
 
     // Удалили примитив → пересобрать графику
-    connect(itemsPanel, &ItemsPanel::primitivesChanged,
-            this, [this]() {
-                graphicPanel->buildAll(itemsPanel->getAllPrimitives());
-            });
+    connect(itemsPanel, &ItemsPanel::primitivesChanged,this, [this]() {graphicPanel->buildAll(itemsPanel->getAllPrimitives());});
 
     //##############################################################################################
 
@@ -147,7 +149,102 @@ void  MainWindow::createCentralWidget(){
     connect(graphicPanel, &GraphicPanel::graphicsSelectionChanged, itemsPanel, &ItemsPanel::selectPrimitives);
     connect(itemsPanel, &ItemsPanel::listSelectionChanged, graphicPanel, &GraphicPanel::selectPrimitives);
 
+    // Переключение на раздел "Сетка"
+    connect(leftToolBar, &LeftToolBar::meshToolBarActionTriggered,
+            this, [this]() {
+                itemsPanel->setActiveSection("Mesh");
+                settings->showMeshSettings(globalMesh);
+            });
+
+    // Переключение на раздел "Геометрия"
+    connect(leftToolBar, &LeftToolBar::geometryToolBarActionTriggered,this, [this]() {
+                itemsPanel->setActiveSection("Geometry");
+                settings->showDefaultSettings();
+            });
+
+    // Кнопка "Построить сетку" в настройках → обработчик
+    connect(settings, &SettingsPanel::meshBuildRequested, this, &MainWindow::onBuildMesh);
+
     //##############################################################################################
+}
+
+void MainWindow::onBuildMesh() {
+    if (!globalMesh) return;
+
+    // 1. Собираем все области
+    QList<Primitive*> all = itemsPanel->getAllPrimitives();
+    QList<Primitive*> domains;
+    for (Primitive *p : all)
+        if (p->getClassType() == "Область") domains.append(p);
+
+    if (domains.isEmpty()) {
+        QMessageBox::warning(this, "Сетка",
+            "Нет расчётных областей. Сначала создайте Область (Вычитание).");
+        return;
+    }
+
+    // 2. Общий bounding box
+    QRectF bbox;
+    for (Primitive *d : domains) {
+        QPainterPath path = d->getPath();
+        if (path.isEmpty()) continue;
+        bbox = bbox.isNull() ? path.boundingRect() : bbox.united(path.boundingRect());
+    }
+    if (bbox.isNull() || bbox.isEmpty()) {
+        QMessageBox::warning(this, "Сетка", "Области пусты (нулевой размер).");
+        return;
+    }
+
+    const double dx = globalMesh->getDx();
+    const double dy = globalMesh->getDy();
+    if (dx <= 0 || dy <= 0) return;
+
+    // 3. Оценка количества узлов (защита от зависания)
+    double nx = std::ceil(bbox.width()  / dx) + 1;
+    double ny = std::ceil(bbox.height() / dy) + 1;
+    double estimate = nx * ny;
+    if (estimate > 500000) {
+        QMessageBox::warning(this, "Слишком мелкая сетка",
+            QString("Ожидается %1 узлов — больше 500 000.\n"
+                    "Увеличьте шаг dx/dy или уменьшите область.").arg((int)estimate));
+        return;
+    }
+
+    // 4. Генерация узлов
+    QList<MeshNode> nodes;
+    int activeCount = 0, inactiveCount = 0;
+    nodes.reserve((int)estimate);
+
+    for (double x = bbox.left(); x <= bbox.right() + dx * 0.5; x += dx) {
+        for (double y = bbox.top(); y <= bbox.bottom() + dy * 0.5; y += dy) {
+            QPointF pt(x, y);
+            bool isActive = false;
+            for (Primitive *d : domains) {
+                if (d->getPath().contains(pt)) {
+                    isActive = true;
+                    break;
+                }
+            }
+            nodes.append({x, y, isActive});
+            if (isActive) activeCount++; else inactiveCount++;
+        }
+    }
+
+    globalMesh->setNodes(nodes);
+    qDebug() << "Mesh generated:" << nodes.size() << "nodes,"
+             << activeCount << "active," << inactiveCount << "inactive";
+
+    // 5. Рисуем
+    graphicPanel->showMesh(globalMesh);
+
+    // 6. Показываем итог пользователю
+    QMessageBox::information(this, "Сетка построена",
+        QString("Всего узлов: %1\n"
+                "Активных (расчётные): %2\n"
+                "Неактивных (внутри отверстий): %3")
+            .arg(nodes.size())
+            .arg(activeCount)
+            .arg(inactiveCount));
 }
 
 MainWindow::~MainWindow()

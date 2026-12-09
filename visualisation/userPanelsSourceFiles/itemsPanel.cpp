@@ -117,7 +117,8 @@ void ItemsPanel::updateListWidget(){
     if(geometryItemsList.size() != 0)
         for(int i = 0; i < geometryItemsList.size(); i++){
             QListWidgetItem *item = itemsListWidget->item(i);
-            item->setText(geometryItemsList[i]->getLabel());
+            if (item) // <--- ДОБАВИТЬ ЭТУ ПРОВЕРКУ
+                item->setText(geometryItemsList[i]->getLabel());
         }
 }
 
@@ -138,6 +139,9 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
                 primitiveCount++;
         Square *square = new Square(QString("Квадрат %1").arg(primitiveCount+1));
         geometryItemsList.append(square);
+        if (!geometryItemsList.isEmpty()) {
+                itemIcons.insert(geometryItemsList.last(), icon);
+            }
         QListWidgetItem *item = new QListWidgetItem(icon, square->getLabel());
         item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         itemsListWidget->addItem(item);
@@ -149,6 +153,9 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
                 primitiveCount++;
         Rectangle *rectangle = new Rectangle(QString("Прямоугольник %1").arg(primitiveCount+1));
         geometryItemsList.append(rectangle);
+        if (!geometryItemsList.isEmpty()) {
+                itemIcons.insert(geometryItemsList.last(), icon);
+            }
         QListWidgetItem *item = new QListWidgetItem(icon, rectangle->getLabel());
         item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         itemsListWidget->addItem(item);
@@ -160,6 +167,9 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
                 primitiveCount++;
         Circle *circle = new Circle(QString("Круг %1").arg(primitiveCount+1));
         geometryItemsList.append(circle);
+        if (!geometryItemsList.isEmpty()) {
+                itemIcons.insert(geometryItemsList.last(), icon);
+            }
         QListWidgetItem *item = new QListWidgetItem(icon, circle->getLabel());
         item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         itemsListWidget->addItem(item);
@@ -171,6 +181,9 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
                 primitiveCount++;
         Line *line = new Line(QString("Линия %1").arg(primitiveCount+1));
         geometryItemsList.append(line);
+        if (!geometryItemsList.isEmpty()) {
+                itemIcons.insert(geometryItemsList.last(), icon);
+            }
         QListWidgetItem *item = new QListWidgetItem(icon, line->getLabel());
         item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         itemsListWidget->addItem(item);
@@ -312,4 +325,25 @@ void ItemsPanel::selectPrimitives(const QList<Primitive*> &primitives) {
         int idx = geometryItemsList.indexOf(primitives.last());
         if (idx >= 0) itemsListWidget->setCurrentRow(idx);
     }
+}
+
+void ItemsPanel::setActiveSection(const QString &section) {
+    itemsListWidget->blockSignals(true);
+    itemsListWidget->clear();
+
+    if (section == "Geometry") {
+        // Восстанавливаем список из сохраненных данных
+        for (Primitive *p : geometryItemsList) {
+            QIcon icon = itemIcons.value(p); // Берем сохраненную иконку
+            QListWidgetItem *item = new QListWidgetItem(icon, p->getLabel());
+            item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+            itemsListWidget->addItem(item);
+        }
+    }
+    // Если section == "Mesh", список остается пустым.
+
+    itemsListWidget->blockSignals(false);
+
+    // Сбрасываем панель настроек на дефолтную при смене раздела
+    emit noPrimitiveSelected();
 }

@@ -14,6 +14,8 @@
 #include <QtGui>
 #include <Qt>
 
+class Mesh;
+
 QT_BEGIN_NAMESPACE
 namespace Ui {
 class MainWindow;
@@ -41,12 +43,17 @@ private:
     QWidget *rightWindow;
     GraphicPanel *graphicPanel;
 
+    Mesh *globalMesh;
+
     SettingsPanel *settings;
     ItemsPanel *itemsPanel;
 
     void createToolBars();
     void createMenu();
     void createCentralWidget();
+
+private slots:
+    void onBuildMesh();
 
 };
 #endif // MAINWINDOW_H

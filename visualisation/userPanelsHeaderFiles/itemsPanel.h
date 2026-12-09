@@ -29,6 +29,7 @@ public slots:
     void deleteSelectedPrimitive();
     void performSubtractOperation();
     void selectPrimitives(const QList<Primitive*> &primitives);
+    void setActiveSection(const QString &section);
 
 private slots:
     void showContextMenu(const QPoint &pos);
@@ -37,6 +38,7 @@ private slots:
 private:
     QListWidget *itemsListWidget;
     QList<Primitive*> geometryItemsList;
+    QHash<Primitive*, QIcon> itemIcons;
 
     void setupUI();
     void setupContextMenu();

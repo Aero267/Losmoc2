@@ -1,4 +1,5 @@
 #include "..\\userWidgetsHeaderFiles\\gridGraphicsView.h"
+#include "..\\..\\logic\\geometryModule\\header\\mesh.h"
 
 #include <QPainter>
 #include <QPen>
@@ -219,4 +220,33 @@ void GridGraphicsView::mouseReleaseEvent(QMouseEvent *event) {
         return;
     }
     QGraphicsView::mouseReleaseEvent(event);
+}
+
+void GridGraphicsView::setMesh(Mesh *mesh) {
+    currentMesh = mesh;
+    viewport()->update();
+}
+
+void GridGraphicsView::drawForeground(QPainter *painter, const QRectF &rect) {
+    if (!currentMesh) return;
+
+    const QList<MeshNode> nodes = currentMesh->getNodes();
+    if (nodes.isEmpty()) return;
+
+    painter->save();
+    painter->resetTransform(); // рисуем в экранных пикселях — размер узла не зависит от зума
+
+    const QBrush activeBrush(QColor("#4ec9b0"));   // бирюзовый — активный узел
+    const QBrush inactiveBrush(QColor("#444444")); // тёмно-серый — вырезанный узел
+
+    for (const MeshNode &n : nodes) {
+        const QPointF scenePt(n.x, n.y);
+        if (!rect.contains(scenePt)) continue; // пропускаем то, что не в кадре (оптимизация)
+
+        const QPointF sp = mapFromScene(scenePt);
+        painter->fillRect(QRectF(sp.x() - 1.5, sp.y() - 1.5, 3.0, 3.0),
+                          n.isActive ? activeBrush : inactiveBrush);
+    }
+
+    painter->restore();
 }

@@ -17,6 +17,7 @@ class Circle;
 class Line;
 class Domain;
 class GridGraphicsView;
+class Mesh;
 
 class GraphicPanel : public QWidget {
     Q_OBJECT
@@ -27,6 +28,7 @@ public slots:
     void buildAll(const QList<Primitive*> &primitives);
     void selectPrimitives(const QList<Primitive*> &primitives);
     void resetView(); // Сброс вида (кнопка)
+    void showMesh(Mesh *mesh);
 
 signals:
     void graphicsSelectionChanged(const QList<Primitive*> &selectedPrimitives);
