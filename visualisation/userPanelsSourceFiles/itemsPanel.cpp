@@ -134,9 +134,8 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
     int primitiveCount = 0;
 
     if(text == "Квадрат"){
-        for(int i = 0; i < geometryItemsList.size(); i++)
-            if (geometryItemsList[i]->getClassType() == "Квадрат")
-                primitiveCount++;
+        for (Primitive *p : geometryItemsList)
+            if (p->primitiveType() == PrimitiveType::Square) primitiveCount++;
         Square *square = new Square(QString("Квадрат %1").arg(primitiveCount+1));
         geometryItemsList.append(square);
         if (!geometryItemsList.isEmpty()) {
@@ -148,9 +147,8 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
         itemsListWidget->setCurrentItem(item);
     }
     else if(text == "Прямоугольник"){
-        for(int i = 0; i < geometryItemsList.size(); i++)
-            if (geometryItemsList[i]->getClassType() == "Прямоугольник")
-                primitiveCount++;
+        for (Primitive *p : geometryItemsList)
+            if (p->primitiveType() == PrimitiveType::Rectangle) primitiveCount++;
         Rectangle *rectangle = new Rectangle(QString("Прямоугольник %1").arg(primitiveCount+1));
         geometryItemsList.append(rectangle);
         if (!geometryItemsList.isEmpty()) {
@@ -162,9 +160,8 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
         itemsListWidget->setCurrentItem(item);
     }
     else if(text == "Круг"){
-        for(int i = 0; i < geometryItemsList.size(); i++)
-            if (geometryItemsList[i]->getClassType() == "Круг")
-                primitiveCount++;
+        for (Primitive *p : geometryItemsList)
+            if (p->primitiveType() == PrimitiveType::Circle) primitiveCount++;
         Circle *circle = new Circle(QString("Круг %1").arg(primitiveCount+1));
         geometryItemsList.append(circle);
         if (!geometryItemsList.isEmpty()) {
@@ -176,9 +173,8 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
         itemsListWidget->setCurrentItem(item);
     }
     else if(text == "Линия"){
-        for(int i = 0; i < geometryItemsList.size(); i++)
-            if (geometryItemsList[i]->getClassType() == "Линия")
-                primitiveCount++;
+        for (Primitive *p : geometryItemsList)
+            if (p->primitiveType() == PrimitiveType::Line) primitiveCount++;
         Line *line = new Line(QString("Линия %1").arg(primitiveCount+1));
         geometryItemsList.append(line);
         if (!geometryItemsList.isEmpty()) {
@@ -201,16 +197,7 @@ void ItemsPanel::itemIsChecked(QListWidgetItem *current, QListWidgetItem *previo
     int index = itemsListWidget->row(current);
     if (index < 0 || index >= geometryItemsList.size()) return;
 
-    if (geometryItemsList[index]->getClassType() == "Квадрат")
-        emit primitiveIsChecked(tr("Квадрат"), dynamic_cast<Square*>(geometryItemsList[index]));
-    else if (geometryItemsList[index]->getClassType() == "Прямоугольник")
-        emit primitiveIsChecked(tr("Прямоугольник"), dynamic_cast<Rectangle*>(geometryItemsList[index]));
-    else if (geometryItemsList[index]->getClassType() == "Круг")
-        emit primitiveIsChecked(tr("Круг"), dynamic_cast<Circle*>(geometryItemsList[index]));
-    else if (geometryItemsList[index]->getClassType() == "Линия")
-        emit primitiveIsChecked(tr("Линия"), dynamic_cast<Line*>(geometryItemsList[index]));
-    else if (geometryItemsList[index]->getClassType() == "Область")
-        emit primitiveIsChecked(tr("Область"), dynamic_cast<Domain*>(geometryItemsList[index]));
+    emit primitiveIsChecked(geometryItemsList[index]);
 }
 
 void ItemsPanel::performSubtractOperation() {
@@ -230,11 +217,11 @@ void ItemsPanel::performSubtractOperation() {
     Primitive *p1 = geometryItemsList[index1];
     Primitive *p2 = geometryItemsList[index2];
 
-    if (p1->getClassType() == "Линия" || p2->getClassType() == "Линия") {
+    if (p1->primitiveType() == PrimitiveType::Line || p2->primitiveType() == PrimitiveType::Line) {
         QMessageBox::warning(this, "Ошибка", "Линии не имеют площади.");
         return;
     }
-    if (p1->getClassType() == "Область" || p2->getClassType() == "Область") {
+    if (p1->primitiveType() == PrimitiveType::Domain || p2->primitiveType() == PrimitiveType::Domain) {
         QMessageBox::warning(this, "Ошибка",
             "Операции над областями будут добавлены позже. Выберите два простых примитива.");
         return;
@@ -269,7 +256,7 @@ void ItemsPanel::performSubtractOperation() {
     // Уникальное имя для новой области
     int domainCount = 0;
     for (Primitive *p : geometryItemsList)
-        if (p->getClassType() == "Область") domainCount++;
+        if (p->primitiveType() == PrimitiveType::Domain) domainCount++;
 
     Domain *newDomain = new Domain(QString("Область %1").arg(domainCount + 1), result);
 

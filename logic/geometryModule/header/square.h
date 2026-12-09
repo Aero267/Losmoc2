@@ -8,7 +8,7 @@ class Square: public Primitive{
 public:
     Square(QString name, QObject *parent = nullptr);
 
-    QString getClassType();
+    PrimitiveType primitiveType() const override;
 
     QString getType();
     double getSideLength();

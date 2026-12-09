@@ -10,7 +10,7 @@ Circle::Circle(QString name, QObject *parent): Primitive(name, parent){
     rotation = 0;
 }
 
-QString Circle::getClassType(){return QString("Круг");}
+PrimitiveType Circle::primitiveType() const { return PrimitiveType::Circle; }
 
 void Circle::setType(QString t){type = t;}
 void Circle::setRadius(double r){radius = r;}

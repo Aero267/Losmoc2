@@ -7,7 +7,7 @@ Domain::Domain(QString name, const QPainterPath &path, QObject *parent)
     extractTopology(path);
 }
 
-QString Domain::getClassType() { return "Область"; }
+PrimitiveType Domain::primitiveType() const { return PrimitiveType::Domain; }
 QPainterPath Domain::getPath() const { return domainPath; }
 
 void Domain::extractTopology(const QPainterPath &path) {

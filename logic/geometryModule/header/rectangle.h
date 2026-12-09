@@ -8,7 +8,7 @@ class Rectangle: public Primitive{
 public:
     Rectangle(QString name, QObject *parent = nullptr);
 
-    QString getClassType();
+    PrimitiveType primitiveType() const override;
 
     QString getType();
     double getWidth();

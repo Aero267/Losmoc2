@@ -15,7 +15,7 @@ class SettingsPanel: public QWidget{
 public:
     SettingsPanel(QWidget *parent = nullptr);
 public slots:
-    void processingOfChangedSettingsPanel(const QString &text, Primitive *primitive);
+    void processingOfChangedSettingsPanel(Primitive *primitive);
     void changeLabelPrimitiveOnListWidget(const QString &text);
 
     void addSquarePrimitiveSettings(Primitive* primitive);

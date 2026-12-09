@@ -56,6 +56,7 @@ qt_add_executable(Losmoc
     logic/geometryModule/source/mesh.cpp
     logic/meshModule/meshGenerator.h
     logic/meshModule/meshGenerator.cpp
+    logic/geometryModule/source/primitive.cpp
 
 
 

@@ -10,7 +10,7 @@ Rectangle::Rectangle(QString name, QObject *parent): Primitive(name, parent){
     rotation = 0;
 }
 
-QString Rectangle::getClassType(){return QString("Прямоугольник");}
+PrimitiveType Rectangle::primitiveType() const { return PrimitiveType::Rectangle; }
 
 void Rectangle::setType(QString t){type = t;}
 void Rectangle::setWidth(double w){width = w;}

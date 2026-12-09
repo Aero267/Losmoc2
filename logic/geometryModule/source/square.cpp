@@ -9,7 +9,7 @@ Square::Square(QString name, QObject *parent): Primitive(name, parent){
     rotation = 0;
 }
 
-QString Square::getClassType(){return QString("Квадрат");}
+PrimitiveType Square::primitiveType() const { return PrimitiveType::Square; }
 
 void Square::setType(QString t){type = t;}
 void Square::setSideLength(double sl){sideLength = sl;}

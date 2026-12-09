@@ -12,7 +12,7 @@ MeshGenerator::Result MeshGenerator::generate(Mesh &mesh,
     // 1. Собираем расчётные области
     QList<Primitive*> domains;
     for (Primitive *p : primitives)
-        if (p->getClassType() == "Область") domains.append(p);
+        if (p->primitiveType() == PrimitiveType::Domain) domains.append(p);
 
     if (domains.isEmpty()) {
         r.error = "Нет расчётных областей. Сначала создайте Область (Вычитание).";

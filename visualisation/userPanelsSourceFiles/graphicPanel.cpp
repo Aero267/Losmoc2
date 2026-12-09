@@ -92,13 +92,13 @@ void GraphicPanel::buildAll(const QList<Primitive*> &primitives) {
 
     for (Primitive *p : primitives) {
         if (!p) continue;
-        const QString type = p->getClassType();
-        if      (type == "Квадрат")        buildSquare(dynamic_cast<Square*>(p));
-        else if (type == "Прямоугольник")  buildRectangle(dynamic_cast<Rectangle*>(p));
-        else if (type == "Круг")           buildCircle(dynamic_cast<Circle*>(p));
-        else if (type == "Линия")          buildLine(dynamic_cast<Line*>(p));
-        else if (type == "Область")        buildDomain(dynamic_cast<Domain*>(p));
-        else qDebug() << "GraphicPanel: тип не поддержан:" << type;
+        switch (p->primitiveType()) {
+        case PrimitiveType::Square:    buildSquare(dynamic_cast<Square*>(p)); break;
+        case PrimitiveType::Rectangle: buildRectangle(dynamic_cast<Rectangle*>(p)); break;
+        case PrimitiveType::Circle:    buildCircle(dynamic_cast<Circle*>(p)); break;
+        case PrimitiveType::Line:      buildLine(dynamic_cast<Line*>(p)); break;
+        case PrimitiveType::Domain:    buildDomain(dynamic_cast<Domain*>(p)); break;
+        }
     }
 
     scene->blockSignals(false);
@@ -190,7 +190,7 @@ void GraphicPanel::updateSelectionVisuals() {
         if (auto *ln = dynamic_cast<QGraphicsLineItem*>(item)) {
             QPen pen = ln->pen();
             // Если это ребро области (есть data(1) и prim это Domain)
-            if (prim->getClassType() == "Область") {
+            if (prim->primitiveType() == PrimitiveType::Domain) {
                 pen.setColor(selected ? QColor("#2d6ca3") : QColor("#7fb8e6"));
                 pen.setWidth(selected ? 3 : 2);
             } else {
@@ -206,7 +206,7 @@ void GraphicPanel::updateSelectionVisuals() {
         // --- Точки (вершины области) ---
         if (auto *ell = dynamic_cast<QGraphicsEllipseItem*>(item)) {
             // Если это не обычный круг, а точка области (нет данных о заливке)
-            if (!item->data(0).isValid() && prim->getClassType() == "Область") {
+            if (!item->data(0).isValid() && prim->primitiveType() == PrimitiveType::Domain) {
                 ell->setBrush(selected ? QColor("#2d6ca3") : QColor("#ffffff"));
             }
             // Если это обычный круг, он обрабатывается ниже
@@ -218,7 +218,7 @@ void GraphicPanel::updateSelectionVisuals() {
             pen.setWidth(selected ? 2 : 1);
             pen.setCosmetic(true);
 
-            if (prim->getClassType() == "Область") {
+            if (prim->primitiveType() == PrimitiveType::Domain) {
                 pen.setColor(selected ? kSelectedStroke : kDefaultStroke);
                 shape->setPen(pen);
                 QColor c = selected ? kSelectedFill : kDefaultFill;

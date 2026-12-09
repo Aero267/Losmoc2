@@ -23,7 +23,7 @@ class Domain : public Primitive {
 public:
     Domain(QString name, const QPainterPath &path, QObject *parent = nullptr);
 
-    QString getClassType() override;
+    PrimitiveType primitiveType() const override;
     QPainterPath getPath() const override;
 
     QList<Vertex> getVertices() const { return vertices; }

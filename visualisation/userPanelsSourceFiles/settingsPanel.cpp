@@ -50,23 +50,16 @@ void SettingsPanel::clearGroupBox(){
     buildButton = nullptr;
 }
 
-void SettingsPanel::processingOfChangedSettingsPanel(const QString &text, Primitive *primitive){
+void SettingsPanel::processingOfChangedSettingsPanel(Primitive *primitive) {
+    if (!primitive) return;
 
-    if(text == "Квадрат")
-        addSquarePrimitiveSettings(primitive);
-    else if(text == "Прямоугольник")
-        addRectanglePrimitiveSettings(primitive);
-    else if(text == "Круг")
-        addCirclePrimitiveSettings(primitive);
-    else if(text == "Линия")
-        addLinePrimitiveSettings(primitive);
-    else if(text == "Полигон")
-        addPolygonPrimitiveSettings(primitive);
-    else if(text == "Импорт")
-        addImportPrimitiveSettings(primitive);
-    else if(text == "Область")
-        addDomainPrimitiveSettings(primitive);
-    else{}
+    switch (primitive->primitiveType()) {
+    case PrimitiveType::Square:    addSquarePrimitiveSettings(primitive); break;
+    case PrimitiveType::Rectangle: addRectanglePrimitiveSettings(primitive); break;
+    case PrimitiveType::Circle:    addCirclePrimitiveSettings(primitive); break;
+    case PrimitiveType::Line:      addLinePrimitiveSettings(primitive); break;
+    case PrimitiveType::Domain:    addDomainPrimitiveSettings(primitive); break;
+    }
 }
 
 void SettingsPanel::changeLabelPrimitiveOnListWidget(const QString &text){

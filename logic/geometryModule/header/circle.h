@@ -8,7 +8,7 @@ class Circle: public Primitive{
 public:
     Circle(QString name, QObject *parent = nullptr);
 
-    QString getClassType();
+    PrimitiveType primitiveType() const override;
 
     QString getType();
     double getRadius();

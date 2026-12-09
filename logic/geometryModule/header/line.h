@@ -8,7 +8,7 @@ class Line: public Primitive{
 public:
     Line(QString name, QObject *parent = nullptr);
 
-    QString getClassType();
+    PrimitiveType primitiveType() const override;
 
     QString getStartPointSpecify();
     double getStartPointX();

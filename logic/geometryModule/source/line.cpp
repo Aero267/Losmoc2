@@ -9,7 +9,7 @@ Line::Line(QString name, QObject *parent): Primitive(name, parent){
     endPointY = 0;
 }
 
-QString Line::getClassType(){return QString("Линия");}
+PrimitiveType Line::primitiveType() const { return PrimitiveType::Line; }
 
 void Line::setStartPointSpecify(QString sPs){startPointSpecify = sPs;}
 void Line::setStartPointX(double sPx){startPointX = sPx;}

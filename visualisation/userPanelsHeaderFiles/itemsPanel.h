@@ -15,7 +15,7 @@ public:
     QList<Primitive*> getAllPrimitives() const { return geometryItemsList; }
 
 signals:
-    void primitiveIsChecked(const QString &text, Primitive *primitive);
+    void primitiveIsChecked(Primitive *primitive);
     void primitivesChanged();       // для авто-пересборки графики
     void noPrimitiveSelected();     // для очистки панели настроек
     void listSelectionChanged(const QList<Primitive*> &selectedPrimitives);
