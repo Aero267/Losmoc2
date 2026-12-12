@@ -13,6 +13,7 @@ public:
     ItemsPanel(QWidget *parent = nullptr);
 
     QList<Primitive*> getAllPrimitives() const { return geometryItemsList; }
+    ~ItemsPanel() override;
 
 signals:
     void primitiveIsChecked(Primitive *primitive);

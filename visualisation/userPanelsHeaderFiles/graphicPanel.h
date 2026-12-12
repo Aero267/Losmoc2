@@ -18,6 +18,7 @@ class Line;
 class Domain;
 class GridGraphicsView;
 class Mesh;
+class Polygon;
 
 class GraphicPanel : public QWidget {
     Q_OBJECT
@@ -48,6 +49,7 @@ private:
     void buildDomain(Domain *domain);
     void fitViewToItems();
     void updateSelectionVisuals();
+    void buildPolygon(Polygon *polygon);
 
     QGraphicsScene *scene;
     GridGraphicsView *view;

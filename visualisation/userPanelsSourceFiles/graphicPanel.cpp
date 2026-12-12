@@ -5,9 +5,9 @@
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
 #include "..\\..\\logic\\geometryModule\\header\\domain.h"
+#include "..\\..\\logic\\geometryModule\\header\\polygon.h"
 
 #include <QVBoxLayout>
-#include <QGraphicsRectItem>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsPathItem>
 #include <QGraphicsLineItem>
@@ -19,10 +19,9 @@
 #include <QToolButton>
 #include <QStyle>
 
-// --- Палитра фигур ---
-static const QColor kDefaultFill   = QColor("#c8c8c8"); // светло-серый
-static const QColor kDefaultStroke = QColor("#505050"); // тёмный контур на светлом
-static const QColor kOutlineOnly   = QColor("#c8c8c8"); // контур «только границы» на тёмном фоне
+static const QColor kDefaultFill   = QColor("#d8d8d8"); // светло-серый
+static const QColor kDefaultStroke = QColor("#404040"); // тёмный контур
+static const QColor kOutlineOnly   = QColor("#404040"); // контур «только границы» — тёмный на светлом фоне
 static const QColor kSelectedFill  = QColor("#7fb8e6"); // светло-синий
 static const QColor kSelectedStroke= QColor("#2d6ca3"); // тёмно-синий контур
 
@@ -35,7 +34,7 @@ void GraphicPanel::setupUI() {
 
     view = new GridGraphicsView(scene);
     view->setRenderHint(QPainter::Antialiasing);
-    view->setBackgroundBrush(QColor("#1e1e1e"));
+    view->setBackgroundBrush(QColor("#ffffff"));
     view->setAlignment(Qt::AlignCenter);
     view->setDragMode(QGraphicsView::NoDrag);
     view->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -62,15 +61,7 @@ void GraphicPanel::setupUI() {
     resetBtn->setToolTip("Показать всё");
     resetBtn->setCursor(Qt::PointingHandCursor);
 
-    resetBtn->setStyleSheet(
-        "QToolButton {"
-        "  background-color: #2d2d30;"
-        "  border: 1px solid #777777;" // Сделал рамку чуть светлее для контраста
-        "  border-radius: 4px;"
-        "}"
-        "QToolButton:hover { background-color: #3e3e42; }"
-        "QToolButton:pressed { background-color: #1e1e1e; }"
-    );
+    resetBtn->setObjectName("zoomExtentsBtn");
 
     connect(resetBtn, &QToolButton::clicked, this, &GraphicPanel::resetView);
 
@@ -98,6 +89,7 @@ void GraphicPanel::buildAll(const QList<Primitive*> &primitives) {
         case PrimitiveType::Circle:    buildCircle(dynamic_cast<Circle*>(p)); break;
         case PrimitiveType::Line:      buildLine(dynamic_cast<Line*>(p)); break;
         case PrimitiveType::Domain:    buildDomain(dynamic_cast<Domain*>(p)); break;
+        case PrimitiveType::Polygon:   buildPolygon(dynamic_cast<Polygon*>(p)); break;
         }
     }
 
@@ -141,7 +133,7 @@ void GraphicPanel::resetView() {
     fitViewToItems();
 }
 
-// ------------------------------------------------ ВЫДЕЛЕНИЕ
+// ------------------------------ ВЫДЕЛЕНИЕ ---------------------------------------------------
 
 void GraphicPanel::onSceneSelectionChanged() {
     updateSelectionVisuals();
@@ -244,21 +236,11 @@ void GraphicPanel::updateSelectionVisuals() {
 
 void GraphicPanel::buildSquare(Square *square) {
     if (!square) return;
-    const double s = square->getSideLength();
-    if (s <= 0) return;
+    QPainterPath path = square->getPath();
+    if (path.isEmpty()) return;
 
-    const double x = square->getX();
-    const double y = square->getY();
-    double sx, sy;
-    if (square->getCenter() == "В центре") { sx = x - s/2.0; sy = -y - s/2.0; }
-    else                                    { sx = x;         sy = -y - s;     }
-
-    QGraphicsRectItem *item = new QGraphicsRectItem(0, 0, s, s);
-    bool filled = (square->getType() != "Только границы");
-    item->setData(0, filled);
-    item->setPos(sx, sy);
-    item->setTransformOriginPoint(s / 2.0, s / 2.0);
-    item->setRotation(square->getRotation());
+    QGraphicsPathItem *item = new QGraphicsPathItem(path);
+    item->setData(0, square->getType() != "Только границы");
     item->setFlag(QGraphicsItem::ItemIsSelectable);
     scene->addItem(item);
     itemMap.insert(item, square);
@@ -268,21 +250,11 @@ void GraphicPanel::buildSquare(Square *square) {
 
 void GraphicPanel::buildRectangle(Rectangle *r) {
     if (!r) return;
-    const double w = r->getWidth(), h = r->getHeight();
-    if (w <= 0 || h <= 0) return;
+    QPainterPath path = r->getPath();
+    if (path.isEmpty()) return;
 
-    const double x = r->getX();
-    const double y = r->getY();
-    double sx, sy;
-    if (r->getCenter() == "В центре") { sx = x - w/2.0; sy = -y - h/2.0; }
-    else                              { sx = x;         sy = -y - h;     }
-
-    QGraphicsRectItem *item = new QGraphicsRectItem(0, 0, w, h);
-    bool filled = (r->getType() != "Только границы");
-    item->setData(0, filled);
-    item->setPos(sx, sy);
-    item->setTransformOriginPoint(w / 2.0, h / 2.0);
-    item->setRotation(r->getRotation());
+    QGraphicsPathItem *item = new QGraphicsPathItem(path);
+    item->setData(0, r->getType() != "Только границы");
     item->setFlag(QGraphicsItem::ItemIsSelectable);
     scene->addItem(item);
     itemMap.insert(item, r);
@@ -292,35 +264,11 @@ void GraphicPanel::buildRectangle(Rectangle *r) {
 
 void GraphicPanel::buildCircle(Circle *circle) {
     if (!circle) return;
-    const double rad = circle->getRadius();
-    if (rad <= 0) return;
+    QPainterPath path = circle->getPath();
+    if (path.isEmpty()) return;
 
-    const double x = circle->getX();
-    const double y = circle->getY();
-    double cx, cy;
-    if (circle->getCenter() == "В центре") { cx = x;         cy = -y;         }
-    else                                    { cx = x + rad;   cy = -y - rad;   }
-
-    const double sector = circle->getSectorAngle();
-    const double rot    = circle->getRotation();
-    const bool full = (sector <= 0.0 || sector >= 360.0);
-
-    QAbstractGraphicsShapeItem *item = nullptr;
-    if (full) {
-        QGraphicsEllipseItem *ell = new QGraphicsEllipseItem(-rad, -rad, 2*rad, 2*rad);
-        ell->setRotation(rot);
-        item = ell;
-    } else {
-        QPainterPath path;
-        path.moveTo(0, 0);
-        path.arcTo(QRectF(-rad, -rad, 2*rad, 2*rad), rot, sector);
-        path.closeSubpath();
-        item = new QGraphicsPathItem(path);
-    }
-
-    bool filled = (circle->getType() != "Только границы");
-    item->setData(0, filled);
-    item->setPos(cx, cy);
+    QGraphicsPathItem *item = new QGraphicsPathItem(path);
+    item->setData(0, circle->getType() != "Только границы");
     item->setFlag(QGraphicsItem::ItemIsSelectable);
     scene->addItem(item);
     itemMap.insert(item, circle);
@@ -344,6 +292,18 @@ void GraphicPanel::buildLine(Line *line) {
     item->setFlag(QGraphicsItem::ItemIsSelectable);
     scene->addItem(item);
     itemMap.insert(item, line);
+}
+
+void GraphicPanel::buildPolygon(Polygon *polygon) {
+    if (!polygon) return;
+    QPainterPath path = polygon->getPath();
+    if (path.isEmpty()) return;
+
+    QGraphicsPathItem *item = new QGraphicsPathItem(path);
+    item->setData(0, true); // Считаем заполненным
+    item->setFlag(QGraphicsItem::ItemIsSelectable);
+    scene->addItem(item);
+    itemMap.insert(item, polygon);
 }
 
 // ------------------------------------------------ ОБЛАСТЬ

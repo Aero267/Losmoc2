@@ -1,5 +1,5 @@
 #include "meshGenerator.h"
-#include "..\\geometryModule\\header\\domain.h"
+
 
 #include <QPainterPath>
 #include <cmath>
@@ -54,16 +54,35 @@ MeshGenerator::Result MeshGenerator::generate(Mesh &mesh,
     mesh.resize(nx, ny, bbox.left(), bbox.top());
 
     // 5. Заполняем флаг isActive
+    // 6. Заполняем isActive
     int activeCount = 0, inactiveCount = 0;
+
+    // Допуск на погрешность вычислений с плавающей точкой (1 мм)
+    const double eps = 1e-3;
+
     for (int i = 0; i < nx; ++i) {
         for (int j = 0; j < ny; ++j) {
             MeshNode *n = mesh.at(i, j);
             if (!n) continue;
 
-            const QPointF pt(n->x, n->y);
             bool active = false;
             for (Primitive *d : domains) {
-                if (d->getPath().contains(pt)) { active = true; break; }
+                QPainterPath path = d->getPath();
+
+                // Проверяем саму точку и 4 соседние микро-точки.
+                // Если хотя бы одна внутри — узел активен.
+                if (path.contains(QPointF(n->x, n->y)) ||
+                    path.contains(QPointF(n->x - eps, n->y)) ||
+                    path.contains(QPointF(n->x + eps, n->y)) ||
+                    path.contains(QPointF(n->x, n->y - eps)) ||
+                    path.contains(QPointF(n->x, n->y + eps)) ||
+                    path.contains(QPointF(n->x - eps, n->y - eps)) ||
+                    path.contains(QPointF(n->x + eps, n->y - eps)) ||
+                    path.contains(QPointF(n->x - eps, n->y + eps)) ||
+                    path.contains(QPointF(n->x + eps, n->y + eps))) {
+                    active = true;
+                    break;
+                }
             }
             n->isActive = active;
             if (active) activeCount++; else inactiveCount++;

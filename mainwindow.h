@@ -11,8 +11,6 @@
 
 #include <QMainWindow>
 #include <QApplication>
-#include <QtGui>
-#include <Qt>
 
 class Mesh;
 
@@ -48,12 +46,17 @@ private:
     SettingsPanel *settings;
     ItemsPanel *itemsPanel;
 
-    void createToolBars();
+    // Создание
     void createMenu();
+    void createToolBars();
     void createCentralWidget();
+    void createLeftPanel();
+    void createCentralPanel();
+    void createRightPanel();
+    void setupConnections();
 
 private slots:
     void onBuildMesh();
-
 };
+
 #endif // MAINWINDOW_H

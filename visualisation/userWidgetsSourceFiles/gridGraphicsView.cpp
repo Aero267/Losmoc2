@@ -39,7 +39,7 @@ void GridGraphicsView::drawBackground(QPainter *painter, const QRectF &rect) {
     painter->save();
 
     // ================== СЕТКА ==================
-    QPen gridPen(QColor("#2a2a2a"));
+    QPen gridPen(QColor("#e8e8e8"));
     gridPen.setCosmetic(true);
     gridPen.setWidth(1);
     painter->setPen(gridPen);
@@ -56,11 +56,11 @@ void GridGraphicsView::drawBackground(QPainter *painter, const QRectF &rect) {
     const double edgeOffset = 14.0 / pixelsPerUnit; // отступ от края
     const double arrowSize  = 10.0 / pixelsPerUnit;
 
-    QPen axisPen(QColor("#555555"));
+    QPen axisPen(QColor("#888888"));
     axisPen.setCosmetic(true);
     axisPen.setWidth(2);
 
-    QPen proxyPen(QColor("#6a6a6a"));
+    QPen proxyPen(QColor("#aaaaaa"));
     proxyPen.setCosmetic(true);
     proxyPen.setWidth(1);
     proxyPen.setStyle(Qt::DashLine);
@@ -93,7 +93,7 @@ void GridGraphicsView::drawBackground(QPainter *painter, const QRectF &rect) {
                   << QPointF(cx + arrowSize * 0.6, drawY - arrowSize * 0.3);
         }
         painter->setPen(Qt::NoPen);
-        painter->setBrush(QColor("#6a6a6a"));
+        painter->setBrush(QColor("#aaaaaa"));
         painter->drawPolygon(arrow);
         painter->setBrush(Qt::NoBrush);
     }
@@ -126,7 +126,7 @@ void GridGraphicsView::drawBackground(QPainter *painter, const QRectF &rect) {
                   << QPointF(drawX - arrowSize * 0.3, cy + arrowSize * 0.6);
         }
         painter->setPen(Qt::NoPen);
-        painter->setBrush(QColor("#6a6a6a"));
+        painter->setBrush(QColor("#aaaaaa"));
         painter->drawPolygon(arrow);
         painter->setBrush(Qt::NoBrush);
     }
@@ -137,7 +137,7 @@ void GridGraphicsView::drawBackground(QPainter *painter, const QRectF &rect) {
     // Рисуем в пиксельных координатах, чтобы цифры не масштабировались с зумом
     painter->save();
     painter->resetTransform();
-    painter->setPen(QColor("#909090"));
+    painter->setPen(QColor("#606060"));
     QFont font = painter->font();
     font.setPointSize(8);
     painter->setFont(font);
@@ -233,8 +233,8 @@ void GridGraphicsView::drawForeground(QPainter *painter, const QRectF &rect) {
     painter->save();
     painter->resetTransform(); // рисуем в экранных пикселях
 
-    const QBrush activeBrush(QColor("#4ec9b0"));   // бирюзовый — активный
-    const QBrush inactiveBrush(QColor("#444444")); // тёмно-серый — вырезанный
+    const QBrush activeBrush(QColor("#2e7d32"));   // тёмно-зелёный
+    const QBrush inactiveBrush(QColor("#c0c0c0")); // светло-серый
 
     const int nx = currentMesh->getNx();
     const int ny = currentMesh->getNy();

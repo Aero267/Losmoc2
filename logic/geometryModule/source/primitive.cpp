@@ -7,6 +7,7 @@ QString Primitive::typeName(PrimitiveType t) {
     case PrimitiveType::Circle:    return "Круг";
     case PrimitiveType::Line:      return "Линия";
     case PrimitiveType::Domain:    return "Область";
+    case PrimitiveType::Polygon:   return "Полигон";
     }
     return QString();
 }

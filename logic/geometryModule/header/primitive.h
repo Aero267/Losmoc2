@@ -9,6 +9,7 @@ enum class PrimitiveType {
     Square,
     Rectangle,
     Circle,
+    Polygon,
     Line,
     Domain
 };
@@ -21,7 +22,7 @@ public:
     virtual ~Primitive() = default;
 
     // Тип примитива — обязательно реализуется в наследниках
-        virtual PrimitiveType primitiveType() const = 0;
+    virtual PrimitiveType primitiveType() const = 0;
 
     // Человекочитаемое имя типа (для UI)
     static QString typeName(PrimitiveType t);

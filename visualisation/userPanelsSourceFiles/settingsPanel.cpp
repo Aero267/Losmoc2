@@ -5,22 +5,23 @@
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
 #include "..\\..\\logic\\geometryModule\\header\\domain.h"
 #include "..\\..\\logic\\geometryModule\\header\\mesh.h"
+#include "..\\..\\logic\\geometryModule\\header\\polygon.h"
 
-#include <iostream>
-#include <QTextEdit>
+#include <QTableWidget>
+#include <QHeaderView>
 #include <QVBoxLayout>
 #include <QLineEdit>
-#include <QCheckBox>
 #include <QLabel>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QPushButton>
+#include <QIcon>
 
-SettingsPanel::SettingsPanel(QWidget *parent):QWidget(parent){
+SettingsPanel::SettingsPanel(QWidget *parent): QWidget(parent) {
     setupUI();
 }
 
-void SettingsPanel::setupUI(){
-
+void SettingsPanel::setupUI() {
     QVBoxLayout *settingsPanelLayout = new QVBoxLayout(this);
     this->setLayout(settingsPanelLayout);
 
@@ -34,21 +35,106 @@ void SettingsPanel::setupUI(){
     groupBox->setMinimumWidth(300);
     groupBox->setMinimumHeight(650);
 
-    QLabel *beginSettingsPanelLabel = new QLabel("Панель настроек");
-    beginSettingsPanelLabel->setAlignment(Qt::AlignCenter);
-
-    groupBoxLayout->addWidget(beginSettingsPanelLabel);
-
+    addInfoRow("Панель настроек", Qt::AlignCenter);
 }
 
-void SettingsPanel::clearGroupBox(){
+void SettingsPanel::clearGroupBox() {
     QLayoutItem *item;
     while ((item = groupBoxLayout->takeAt(0)) != nullptr) {
         if (QWidget *w = item->widget()) delete w;
         delete item;
     }
-    buildButton = nullptr;
+    currentRow = 0;
 }
+
+// ============================================================================
+// Хелперы
+// ============================================================================
+
+void SettingsPanel::addHeader(const QString &title, BuildAction build,
+                               const QString &buttonText, const QString &buttonIcon) {
+    QLabel *titleLabel = new QLabel(title, groupBox);
+    titleLabel->setFont(QFont("Segoe UI", 15));
+    groupBoxLayout->addWidget(titleLabel, currentRow, 0);
+
+    if (build != BuildAction::None) {
+        LosmocPushButton *btn = new LosmocPushButton(buttonText, groupBox);
+        btn->setObjectName("buildButton");   // для синего акцента в style.qss
+        if (!buttonIcon.isEmpty()) {
+            QIcon icon(buttonIcon);
+            if (!icon.isNull()) btn->setIcon(icon);
+        }
+        groupBoxLayout->addWidget(btn, currentRow, 1);
+
+        connect(btn, &QPushButton::clicked, this, [this, build]() {
+            if      (build == BuildAction::Geometry) emit buildAllRequested();
+            else if (build == BuildAction::Mesh)     emit meshBuildRequested();
+        });
+    }
+    currentRow++;
+}
+
+void SettingsPanel::addNameRow(const QString &value,
+                                std::function<void(const QString &)> onChange) {
+    QLabel *lbl = new QLabel("Название:", groupBox);
+    QLineEdit *edit = new QLineEdit(value, groupBox);
+    groupBoxLayout->addWidget(lbl, currentRow, 0);
+    groupBoxLayout->addWidget(edit, currentRow, 1);
+
+    connect(edit, &QLineEdit::textChanged, this,
+            [this, onChange](const QString &t) {
+                if (onChange) onChange(t);
+                emit labelOfPrimitiveIsChanged();
+            });
+    currentRow++;
+}
+
+void SettingsPanel::addComboRow(const QString &label, const QStringList &items,
+                                 const QString &current,
+                                 std::function<void(const QString &)> onChange) {
+    QLabel *lbl = new QLabel(label, groupBox);
+    QComboBox *combo = new QComboBox(groupBox);
+    combo->addItems(items);
+    combo->setCurrentText(current);
+
+    groupBoxLayout->addWidget(lbl, currentRow, 0);
+    groupBoxLayout->addWidget(combo, currentRow, 1);
+
+    connect(combo, &QComboBox::currentTextChanged, this,
+            [onChange](const QString &t) { if (onChange) onChange(t); });
+    currentRow++;
+}
+
+void SettingsPanel::addSpinRow(const QString &label, double value,
+                                double min, double max, int decimals,
+                                std::function<void(double)> onChange,
+                                const QString &suffix) {
+    QLabel *lbl = new QLabel(label, groupBox);
+    QDoubleSpinBox *spin = new QDoubleSpinBox(groupBox);
+    spin->setRange(min, max);
+    spin->setDecimals(decimals);
+    if (!suffix.isEmpty()) spin->setSuffix(" " + suffix);
+    spin->setValue(value);
+
+    groupBoxLayout->addWidget(lbl, currentRow, 0);
+    groupBoxLayout->addWidget(spin, currentRow, 1);
+
+    connect(spin, &QDoubleSpinBox::valueChanged, this,
+            [onChange](double v) { if (onChange) onChange(v); });
+    currentRow++;
+}
+
+void SettingsPanel::addInfoRow(const QString &text, Qt::Alignment align) {
+    QLabel *lbl = new QLabel(text, groupBox);
+    lbl->setWordWrap(true);
+    lbl->setAlignment(align);
+    groupBoxLayout->addWidget(lbl, currentRow, 0, 1, 2);
+    currentRow++;
+}
+
+// ============================================================================
+// Диспетчер
+// ============================================================================
 
 void SettingsPanel::processingOfChangedSettingsPanel(Primitive *primitive) {
     if (!primitive) return;
@@ -59,391 +145,229 @@ void SettingsPanel::processingOfChangedSettingsPanel(Primitive *primitive) {
     case PrimitiveType::Circle:    addCirclePrimitiveSettings(primitive); break;
     case PrimitiveType::Line:      addLinePrimitiveSettings(primitive); break;
     case PrimitiveType::Domain:    addDomainPrimitiveSettings(primitive); break;
+    case PrimitiveType::Polygon:   addPolygonPrimitiveSettings(primitive); break;
     }
 }
 
-void SettingsPanel::changeLabelPrimitiveOnListWidget(const QString &text){
-    emit labelOfPrimitiveIsChanged();
-}
+// ============================================================================
+// Настройки конкретных типов
+// ============================================================================
 
-void SettingsPanel::addSquarePrimitiveSettings(Primitive *primitive){
-
+void SettingsPanel::addSquarePrimitiveSettings(Primitive *primitive) {
+    auto *sq = dynamic_cast<Square*>(primitive);
+    if (!sq) return;
     clearGroupBox();
 
-    Square *square = dynamic_cast<Square*>(primitive);
-
-    buildButton = new LosmocPushButton("Построить геометрию", groupBox);
-    buildButton->setIcon(QPixmap("icons\\geometry\\build.png"));
-    groupBoxLayout->addWidget(buildButton, 0, 1);
-
-    QLabel *squareLabel = new QLabel("Квадрат", groupBox);
-    squareLabel->setFont(QFont("Segoe UI", 15));
-
-    QLabel *squareNameLabel = new QLabel("Название:", groupBox);
-    QLineEdit *squareLabelLineEdit = new QLineEdit(square->getLabel(), groupBox);
-
-    groupBoxLayout->addWidget(squareLabel, 0, 0);
-    groupBoxLayout->addWidget(squareNameLabel, 1, 0);
-    groupBoxLayout->addWidget(squareLabelLineEdit, 1, 1);
-
-    QLabel *typeObjectLabel = new QLabel("Тип объекта:");
-    QComboBox *typeObjectComboBox = new QComboBox(groupBox);
-    typeObjectComboBox->addItem("Заполненный");
-    typeObjectComboBox->addItem("Только границы");
-    typeObjectComboBox->setCurrentText(square->getType());
-    QLabel *sideLengthLabel = new QLabel("Длина стороны (м):");
-    QDoubleSpinBox *sideLengthLineEdit = new QDoubleSpinBox(groupBox);
-    sideLengthLineEdit->setValue(square->getSideLength());
-    QLabel *centerOfObjectLabel = new QLabel("Точка для перемещения:");
-    QComboBox *centerOfObjectComboBox = new QComboBox(groupBox);
-    centerOfObjectComboBox->addItem("В центре");
-    centerOfObjectComboBox->addItem("В левом верхнем углу");
-    centerOfObjectComboBox->setCurrentText(square->getCenter());
-    QLabel *objectPositionXLabel = new QLabel("x (м):");
-    QDoubleSpinBox *objectPositionXLineEdit = new QDoubleSpinBox(groupBox);
-    objectPositionXLineEdit->setValue(square->getX());
-    QLabel *objectPositionYLabel = new QLabel("y (м):");
-    QDoubleSpinBox *objectPositionYLineEdit = new QDoubleSpinBox(groupBox);
-    objectPositionYLineEdit->setValue(square->getY());
-    QLabel *rotationValueLabel = new QLabel("Вращение (градусы):");
-    QDoubleSpinBox *rotationValueLineEdit = new QDoubleSpinBox(groupBox);
-    rotationValueLineEdit->setRange(-360, 360);
-    rotationValueLineEdit->setValue(square->getRotation());
-
-    groupBoxLayout->addWidget(typeObjectLabel, 2, 0);
-    groupBoxLayout->addWidget(typeObjectComboBox, 2, 1);
-    groupBoxLayout->addWidget(sideLengthLabel, 3, 0);
-    groupBoxLayout->addWidget(sideLengthLineEdit, 3, 1);
-    groupBoxLayout->addWidget(centerOfObjectLabel,4,0);
-    groupBoxLayout->addWidget(centerOfObjectComboBox,4,1);
-    groupBoxLayout->addWidget(objectPositionXLabel, 5, 0);
-    groupBoxLayout->addWidget(objectPositionXLineEdit, 5, 1);
-    groupBoxLayout->addWidget(objectPositionYLabel, 6, 0);
-    groupBoxLayout->addWidget(objectPositionYLineEdit, 6, 1);
-    groupBoxLayout->addWidget(rotationValueLabel, 7, 0);
-    groupBoxLayout->addWidget(rotationValueLineEdit, 7, 1);
-
-    //обработка изменения всех полей
-    connect(squareLabelLineEdit, &QLineEdit::textChanged, square, &Square::setLabel);
-    connect(squareLabelLineEdit, &QLineEdit::textChanged, this, &SettingsPanel::changeLabelPrimitiveOnListWidget);//для изменения названия и в списке элементов
-    connect(typeObjectComboBox, &QComboBox::currentTextChanged, square, &Square::setType);
-    connect(sideLengthLineEdit, &QDoubleSpinBox::valueChanged, square, &Square::setSideLength);
-    connect(centerOfObjectComboBox, &QComboBox::currentTextChanged, square, &Square::setCenter);
-    connect(objectPositionXLineEdit, &QDoubleSpinBox::valueChanged, square, &Square::setX);
-    connect(objectPositionYLineEdit, &QDoubleSpinBox::valueChanged, square, &Square::setY);
-    connect(rotationValueLineEdit, &QDoubleSpinBox::valueChanged, square, &Square::setRotation);
-
-    //Обработка кнопки Построить геометрию для раздела settings у примитивов
-    connect(buildButton, &QPushButton::clicked, this, &SettingsPanel::buildAllRequested);
+    addHeader("Квадрат", BuildAction::Geometry,
+              "Построить геометрию", "icons/geometry/build.png");
+    addNameRow(sq->getLabel(),
+               [sq](const QString &v) { sq->setLabel(v); });
+    addComboRow("Тип объекта", {"Заполненный", "Только границы"}, sq->getType(),
+                [sq](const QString &v) { sq->setType(v); });
+    addSpinRow("Длина стороны (м)", sq->getSideLength(), 0.000, 100000, 3,
+               [sq](double v) { sq->setSideLength(v); });
+    addComboRow("Точка для перемещения",
+                {"В центре", "В левом верхнем углу"}, sq->getCenter(),
+                [sq](const QString &v) { sq->setCenter(v); });
+    addSpinRow("x (м)", sq->getX(), -100000, 100000, 3,
+               [sq](double v) { sq->setX(v); });
+    addSpinRow("y (м)", sq->getY(), -100000, 100000, 3,
+               [sq](double v) { sq->setY(v); });
+    addSpinRow("Вращение (градусы)", sq->getRotation(), -360, 360, 1,
+               [sq](double v) { sq->setRotation(v); });
 }
 
-void SettingsPanel::addRectanglePrimitiveSettings(Primitive *primitive){
-
+void SettingsPanel::addRectanglePrimitiveSettings(Primitive *primitive) {
+    auto *r = dynamic_cast<Rectangle*>(primitive);
+    if (!r) return;
     clearGroupBox();
 
-    Rectangle *rectangle = dynamic_cast<Rectangle*>(primitive);
-
-    buildButton = new LosmocPushButton("Построить геометрию", groupBox);
-    buildButton->setIcon(QPixmap("icons\\geometry\\build.png"));
-    groupBoxLayout->addWidget(buildButton, 0, 1);
-
-    QLabel *Label = new QLabel("Прямоугольник", groupBox);
-    Label->setFont(QFont("Segoe UI", 15));
-
-    QLabel *NameLabel = new QLabel("Название:", groupBox);
-    QLineEdit *labelLineEdit = new QLineEdit(rectangle->getLabel(), groupBox);
-
-    groupBoxLayout->addWidget(Label, 0, 0);
-    groupBoxLayout->addWidget(NameLabel, 1, 0);
-    groupBoxLayout->addWidget(labelLineEdit, 1, 1);
-
-    QLabel *typeObjectLabel = new QLabel("Тип объекта:");
-    QComboBox *typeObjectComboBox = new QComboBox(groupBox);
-    typeObjectComboBox->addItem("Заполненный");
-    typeObjectComboBox->addItem("Только границы");
-    typeObjectComboBox->setCurrentText(rectangle->getType());
-    QLabel *widthLabel = new QLabel("Ширина (м):");
-    QDoubleSpinBox *widthDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    widthDoubleSpinBox->setValue(rectangle->getWidth());
-    QLabel *heightLabel = new QLabel("Длина (м):");
-    QDoubleSpinBox *heightDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    heightDoubleSpinBox->setValue(rectangle->getHeight());
-    QLabel *centerOfObjectLabel = new QLabel("Точка для перемещения:");
-    QComboBox *centerOfObjectComboBox = new QComboBox(groupBox);
-    centerOfObjectComboBox->addItem("В центре");
-    centerOfObjectComboBox->addItem("В левом верхнем углу");
-    centerOfObjectComboBox->setCurrentText(rectangle->getCenter());
-    QLabel *objectPositionXLabel = new QLabel("x (м):");
-    QDoubleSpinBox *objectPositionXDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    objectPositionXDoubleSpinBox->setValue(rectangle->getX());
-    QLabel *objectPositionYLabel = new QLabel("y (м):");
-    QDoubleSpinBox *objectPositionYDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    objectPositionYDoubleSpinBox->setValue(rectangle->getY());
-    QLabel *rotationValueLabel = new QLabel("Вращение (градусы):");
-    QDoubleSpinBox *rotationValueDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    rotationValueDoubleSpinBox->setValue(rectangle->getRotation());
-    rotationValueDoubleSpinBox->setRange(-360, 360);
-
-    groupBoxLayout->addWidget(typeObjectLabel, 2, 0);
-    groupBoxLayout->addWidget(typeObjectComboBox, 2, 1);
-    groupBoxLayout->addWidget(widthLabel, 3, 0);
-    groupBoxLayout->addWidget(widthDoubleSpinBox, 3, 1);
-    groupBoxLayout->addWidget(heightLabel, 4, 0);
-    groupBoxLayout->addWidget(heightDoubleSpinBox, 4, 1);
-    groupBoxLayout->addWidget(centerOfObjectLabel,5,0);
-    groupBoxLayout->addWidget(centerOfObjectComboBox,5,1);
-    groupBoxLayout->addWidget(objectPositionXLabel, 6, 0);
-    groupBoxLayout->addWidget(objectPositionXDoubleSpinBox, 6, 1);
-    groupBoxLayout->addWidget(objectPositionYLabel, 7, 0);
-    groupBoxLayout->addWidget(objectPositionYDoubleSpinBox, 7, 1);
-    groupBoxLayout->addWidget(rotationValueLabel, 8, 0);
-    groupBoxLayout->addWidget(rotationValueDoubleSpinBox, 8, 1);
-
-    connect(labelLineEdit, &QLineEdit::textChanged, rectangle, &Rectangle::setLabel);
-    connect(labelLineEdit, &QLineEdit::textChanged, this, &SettingsPanel::changeLabelPrimitiveOnListWidget);
-    connect(typeObjectComboBox, &QComboBox::currentTextChanged, rectangle, &Rectangle::setType);
-    connect(widthDoubleSpinBox, &QDoubleSpinBox::valueChanged, rectangle, &Rectangle::setWidth);
-    connect(heightDoubleSpinBox, &QDoubleSpinBox::valueChanged, rectangle, &Rectangle::setHeight);
-    connect(centerOfObjectComboBox, &QComboBox::currentTextChanged, rectangle, &Rectangle::setCenter);
-    connect(objectPositionXDoubleSpinBox, &QDoubleSpinBox::valueChanged, rectangle, &Rectangle::setX);
-    connect(objectPositionYDoubleSpinBox, &QDoubleSpinBox::valueChanged, rectangle, &Rectangle::setY);
-    connect(rotationValueDoubleSpinBox, &QDoubleSpinBox::valueChanged, rectangle, &Rectangle::setRotation);
-    //connect(buildButton, &QPushButton::);
-
-    //Обработка кнопки Построить геометрию для раздела settings у примитивов
-    connect(buildButton, &QPushButton::clicked, this, &SettingsPanel::buildAllRequested);
+    addHeader("Прямоугольник", BuildAction::Geometry,
+              "Построить геометрию", "icons/geometry/build.png");
+    addNameRow(r->getLabel(),
+               [r](const QString &v) { r->setLabel(v); });
+    addComboRow("Тип объекта", {"Заполненный", "Только границы"}, r->getType(),
+                [r](const QString &v) { r->setType(v); });
+    addSpinRow("Ширина (м)", r->getWidth(), 0.000, 100000, 3,
+               [r](double v) { r->setWidth(v); });
+    addSpinRow("Высота (м)", r->getHeight(), 0.000, 100000, 3,
+               [r](double v) { r->setHeight(v); });
+    addComboRow("Точка для перемещения",
+                {"В центре", "В левом верхнем углу"}, r->getCenter(),
+                [r](const QString &v) { r->setCenter(v); });
+    addSpinRow("x (м)", r->getX(), -100000, 100000, 3,
+               [r](double v) { r->setX(v); });
+    addSpinRow("y (м)", r->getY(), -100000, 100000, 3,
+               [r](double v) { r->setY(v); });
+    addSpinRow("Вращение (градусы)", r->getRotation(), -360, 360, 1,
+               [r](double v) { r->setRotation(v); });
 }
 
-void SettingsPanel::addCirclePrimitiveSettings(Primitive *primitive){
-
+void SettingsPanel::addCirclePrimitiveSettings(Primitive *primitive) {
+    auto *c = dynamic_cast<Circle*>(primitive);
+    if (!c) return;
     clearGroupBox();
 
-    Circle *circle = dynamic_cast<Circle*>(primitive);
-
-    buildButton = new LosmocPushButton("Построить геометрию", groupBox);
-    buildButton->setIcon(QPixmap("icons\\geometry\\build.png"));
-    groupBoxLayout->addWidget(buildButton, 0, 1);
-
-    QLabel *label = new QLabel("Круг", groupBox);
-    label->setFont(QFont("Segoe UI", 15));
-
-    QLabel *nameLabel = new QLabel("Название:", groupBox);
-    QLineEdit *labelLineEdit = new QLineEdit(circle->getLabel(),groupBox);
-
-    groupBoxLayout->addWidget(label, 0, 0);
-    groupBoxLayout->addWidget(nameLabel, 1, 0);
-    groupBoxLayout->addWidget(labelLineEdit, 1, 1);
-
-    QLabel *typeObjectLabel = new QLabel("Тип объекта:");
-    QComboBox *typeObjectComboBox = new QComboBox(groupBox);
-    typeObjectComboBox->addItem("Заполненный");
-    typeObjectComboBox->addItem("Только границы");
-    typeObjectComboBox->setCurrentText(circle->getType());
-    QLabel *radiusLabel = new QLabel("Радиус (м):");
-    QDoubleSpinBox *radiusDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    radiusDoubleSpinBox->setValue(circle->getRadius());
-    QLabel *sectorAngleLabel = new QLabel("Угол сектора (градусы):");
-    QDoubleSpinBox *sectorAngleDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    sectorAngleDoubleSpinBox->setValue(circle->getSectorAngle());
-    sectorAngleDoubleSpinBox->setRange(0, 360);
-    QLabel *centerOfObjectLabel = new QLabel("Точка для перемещения:");
-    QComboBox *centerOfObjectComboBox = new QComboBox(groupBox);
-    centerOfObjectComboBox->addItem("В центре");
-    centerOfObjectComboBox->addItem("В левом верхнем углу");
-    centerOfObjectComboBox->setCurrentText(circle->getCenter());
-    QLabel *objectPositionXLabel = new QLabel("x (м):");
-    QDoubleSpinBox *objectPositionXDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    objectPositionXDoubleSpinBox->setValue(circle->getX());
-    QLabel *objectPositionYLabel = new QLabel("y (м):");
-    QDoubleSpinBox *objectPositionYDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    objectPositionYDoubleSpinBox->setValue(circle->getY());
-    QLabel *rotationValueLabel = new QLabel("Вращение (градусы):");
-    QDoubleSpinBox *rotationValueDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    rotationValueDoubleSpinBox->setRange(-360, 360);
-    rotationValueDoubleSpinBox->setValue(circle->getRotation());
-
-    groupBoxLayout->addWidget(typeObjectLabel, 2, 0);
-    groupBoxLayout->addWidget(typeObjectComboBox, 2, 1);
-    groupBoxLayout->addWidget(radiusLabel, 3, 0);
-    groupBoxLayout->addWidget(radiusDoubleSpinBox, 3, 1);
-    groupBoxLayout->addWidget(sectorAngleLabel, 4, 0);
-    groupBoxLayout->addWidget(sectorAngleDoubleSpinBox, 4, 1);
-    groupBoxLayout->addWidget(centerOfObjectLabel,5,0);
-    groupBoxLayout->addWidget(centerOfObjectComboBox,5,1);
-    groupBoxLayout->addWidget(objectPositionXLabel, 6, 0);
-    groupBoxLayout->addWidget(objectPositionXDoubleSpinBox, 6, 1);
-    groupBoxLayout->addWidget(objectPositionYLabel, 7, 0);
-    groupBoxLayout->addWidget(objectPositionYDoubleSpinBox, 7, 1);
-    groupBoxLayout->addWidget(rotationValueLabel, 8, 0);
-    groupBoxLayout->addWidget(rotationValueDoubleSpinBox, 8, 1);
-
-    connect(labelLineEdit, &QLineEdit::textChanged, circle, &Circle::setLabel);
-    connect(labelLineEdit, &QLineEdit::textChanged, this, &SettingsPanel::changeLabelPrimitiveOnListWidget);
-    connect(typeObjectComboBox, &QComboBox::currentTextChanged, circle, &Circle::setType);
-    connect(radiusDoubleSpinBox, &QDoubleSpinBox::valueChanged, circle, &Circle::setRadius);
-    connect(sectorAngleDoubleSpinBox, &QDoubleSpinBox::valueChanged, circle, &Circle::setSectorAngle);
-    connect(centerOfObjectComboBox, &QComboBox::currentTextChanged, circle, &Circle::setCenter);
-    connect(objectPositionXDoubleSpinBox, &QDoubleSpinBox::valueChanged, circle, &Circle::setX);
-    connect(objectPositionYDoubleSpinBox, &QDoubleSpinBox::valueChanged, circle, &Circle::setY);
-    connect(rotationValueDoubleSpinBox, &QDoubleSpinBox::valueChanged, circle, &Circle::setRotation);
-
-    //Обработка кнопки Построить геометрию для раздела settings у примитивов
-    connect(buildButton, &QPushButton::clicked, this, &SettingsPanel::buildAllRequested);
+    addHeader("Круг", BuildAction::Geometry,
+              "Построить геометрию", "icons/geometry/build.png");
+    addNameRow(c->getLabel(),
+               [c](const QString &v) { c->setLabel(v); });
+    addComboRow("Тип объекта", {"Заполненный", "Только границы"}, c->getType(),
+                [c](const QString &v) { c->setType(v); });
+    addSpinRow("Радиус (м)", c->getRadius(), 0.000, 100000, 3,
+               [c](double v) { c->setRadius(v); });
+    addSpinRow("Угол сектора (градусы)", c->getSectorAngle(), 0, 360, 1,
+               [c](double v) { c->setSectorAngle(v); });
+    addComboRow("Точка для перемещения",
+                {"В центре", "В левом верхнем углу"}, c->getCenter(),
+                [c](const QString &v) { c->setCenter(v); });
+    addSpinRow("x (м)", c->getX(), -100000, 100000, 3,
+               [c](double v) { c->setX(v); });
+    addSpinRow("y (м)", c->getY(), -100000, 100000, 3,
+               [c](double v) { c->setY(v); });
+    addSpinRow("Вращение (градусы)", c->getRotation(), -360, 360, 1,
+               [c](double v) { c->setRotation(v); });
 }
 
-void SettingsPanel::addLinePrimitiveSettings(Primitive *primitive){
-
+void SettingsPanel::addLinePrimitiveSettings(Primitive *primitive) {
+    auto *ln = dynamic_cast<Line*>(primitive);
+    if (!ln) return;
     clearGroupBox();
 
-    Line *line = dynamic_cast<Line*>(primitive);
+    addHeader("Линия", BuildAction::Geometry,
+              "Построить геометрию", "icons/geometry/build.png");
+    addNameRow(ln->getLabel(),
+               [ln](const QString &v) { ln->setLabel(v); });
+    addSpinRow("Начальная точка X (м)", ln->getStartPointX(), -100000, 100000, 3,
+               [ln](double v) { ln->setStartPointX(v); });
+    addSpinRow("Начальная точка Y (м)", ln->getStartPointY(), -100000, 100000, 3,
+               [ln](double v) { ln->setStartPointY(v); });
+    addSpinRow("Конечная точка X (м)", ln->getEndPointX(), -100000, 100000, 3,
+               [ln](double v) { ln->setEndPointX(v); });
+    addSpinRow("Конечная точка Y (м)", ln->getEndPointY(), -100000, 100000, 3,
+               [ln](double v) { ln->setEndPointY(v); });
+}
 
-    buildButton = new LosmocPushButton("Построить геометрию", groupBox);
-    buildButton->setIcon(QPixmap("icons\\geometry\\build.png"));
-    groupBoxLayout->addWidget(buildButton, 0, 1);
+void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive) {
+    auto *poly = dynamic_cast<Polygon*>(primitive);
+    if (!poly) return;
+    clearGroupBox();
 
-    QLabel *label = new QLabel("Линия", groupBox);
-    label->setFont(QFont("Segoe UI", 15));
+    addHeader("Полигон", BuildAction::Geometry,
+              "Построить геометрию", "icons/geometry/build.png");
 
-    QLabel *nameLabel = new QLabel("Название:", groupBox);
-    QLineEdit *labelLineEdit = new QLineEdit(line->getLabel(),groupBox);
+    addNameRow(poly->getLabel(),
+               [poly](const QString &v) { poly->setLabel(v); });
 
-    groupBoxLayout->addWidget(label, 0, 0);
-    groupBoxLayout->addWidget(nameLabel, 1, 0);
-    groupBoxLayout->addWidget(labelLineEdit, 1, 1);
+    // Заголовок таблицы
+    QLabel *tableLabel = new QLabel("Координаты вершин:", groupBox);
+    groupBoxLayout->addWidget(tableLabel, currentRow, 0, 1, 2);
+    currentRow++;
 
+    // Создаем таблицу
+    QTableWidget *table = new QTableWidget(groupBox);
+    table->setColumnCount(2);
+    table->setHorizontalHeaderLabels({"x (м)", "y (м)"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->verticalHeader()->setVisible(false);
+    table->setMinimumHeight(250);
+    table->setSelectionBehavior(QAbstractItemView::SelectItems);
 
-    QLabel *startPointXLabel = new QLabel("Начальная точка X (м):");
-    QDoubleSpinBox *startPointXDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    startPointXDoubleSpinBox->setValue(line->getStartPointX());
-    QLabel *startPointYLabel = new QLabel("Начальная точка Y (м):");
-    QDoubleSpinBox *startPointYDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    startPointYDoubleSpinBox->setValue(line->getStartPointY());
-    QLabel *endPointXLabel = new QLabel("Конечная точка X (м):");
-    QDoubleSpinBox *endPointXDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    endPointXDoubleSpinBox->setValue(line->getEndPointX());
-    QLabel *endPointYLabel = new QLabel("Конечная точка Y (м)");
-    QDoubleSpinBox *endPointYDoubleSpinBox = new QDoubleSpinBox(groupBox);
-    endPointYDoubleSpinBox->setValue(line->getEndPointY());
+    // Заполняем таблицу текущими данными
+    // Заполняем таблицу текущими данными
+    QList<QPointF> vertices = poly->getVertices();
 
-    groupBoxLayout->addWidget(startPointXLabel, 2, 0);
-    groupBoxLayout->addWidget(startPointXDoubleSpinBox,2,1);
-    groupBoxLayout->addWidget(startPointYLabel, 3, 0);
-    groupBoxLayout->addWidget(startPointYDoubleSpinBox,3,1);
-    groupBoxLayout->addWidget(endPointXLabel,4,0);
-    groupBoxLayout->addWidget(endPointXDoubleSpinBox,4,1);
-    groupBoxLayout->addWidget(endPointYLabel,5,0);
-    groupBoxLayout->addWidget(endPointYDoubleSpinBox,5,1);
+    // Если полигон пустой, создаем хотя бы одну строку для ввода
+    int initialRows = qMax(1, vertices.size());
+    table->setRowCount(initialRows);
 
-    connect(labelLineEdit, &QLineEdit::textChanged, line, &Line::setLabel);
-    connect(labelLineEdit, &QLineEdit::textChanged, this, &SettingsPanel::changeLabelPrimitiveOnListWidget);
-    connect(startPointXDoubleSpinBox, &QDoubleSpinBox::valueChanged, line, &Line::setStartPointX);
-    connect(startPointYDoubleSpinBox, &QDoubleSpinBox::valueChanged, line, &Line::setStartPointY);
-    connect(endPointXDoubleSpinBox, &QDoubleSpinBox::valueChanged, line, &Line::setEndPointX);
-    connect(endPointYDoubleSpinBox, &QDoubleSpinBox::valueChanged, line, &Line::setEndPointY);
+    for (int i = 0; i < vertices.size(); ++i) {
+        table->setItem(i, 0, new QTableWidgetItem(QString::number(vertices[i].x())));
+        table->setItem(i, 1, new QTableWidgetItem(QString::number(vertices[i].y())));
+    }
 
-    //Обработка кнопки Построить геометрию для раздела settings у примитивов
-    connect(buildButton, &QPushButton::clicked, this, &SettingsPanel::buildAllRequested);
+    // Для пустых строк (если полигон только что создан) инициализируем пустые ячейки
+    for (int i = vertices.size(); i < initialRows; ++i) {
+        table->setItem(i, 0, new QTableWidgetItem(""));
+        table->setItem(i, 1, new QTableWidgetItem(""));
+    }
+
+    groupBoxLayout->addWidget(table, currentRow, 0, 1, 2);
+    currentRow++;
+
+    // 1. Сохранение данных при изменении ячеек
+    connect(table, &QTableWidget::cellChanged, this, [poly, table](int /*row*/, int /*col*/) {
+        QList<QPointF> newVerts;
+        for (int i = 0; i < table->rowCount(); ++i) {
+            QTableWidgetItem *itemX = table->item(i, 0);
+            QTableWidgetItem *itemY = table->item(i, 1);
+            // Если обе ячейки заполнены, добавляем точку
+            if (itemX && itemY && !itemX->text().trimmed().isEmpty() && !itemY->text().trimmed().isEmpty()) {
+                bool okX, okY;
+                double x = itemX->text().toDouble(&okX);
+                double y = itemY->text().toDouble(&okY);
+                if (okX && okY) {
+                    newVerts.append(QPointF(x, y));
+                }
+            }
+        }
+        poly->setVertices(newVerts);
+    });
+
+    // 2. Автоматическое добавление пустой строки (как в Comsol)
+    connect(table, &QTableWidget::cellChanged, this, [table]() {
+        if (table->rowCount() == 0) return;
+        int lastRow = table->rowCount() - 1;
+        QTableWidgetItem *x = table->item(lastRow, 0);
+        QTableWidgetItem *y = table->item(lastRow, 1);
+
+        // Если последняя строка полностью заполнена — добавляем новую пустую
+        if (x && y && !x->text().trimmed().isEmpty() && !y->text().trimmed().isEmpty()) {
+            table->blockSignals(true);
+            table->insertRow(table->rowCount());
+            table->blockSignals(false);
+        }
+    });
 }
 
 void SettingsPanel::addDomainPrimitiveSettings(Primitive *primitive) {
+    auto *dom = dynamic_cast<Domain*>(primitive);
+    if (!dom) return;
     clearGroupBox();
 
-    Domain *domain = dynamic_cast<Domain*>(primitive);
-    if (!domain) return;
-
-    QLabel *label = new QLabel("Расчётная область", groupBox);
-    label->setFont(QFont("Segoe UI", 15));
-    groupBoxLayout->addWidget(label, 0, 0);
-
-    QLabel *nameLabel = new QLabel("Название:", groupBox);
-    QLineEdit *labelLineEdit = new QLineEdit(domain->getLabel(), groupBox);
-    groupBoxLayout->addWidget(nameLabel, 1, 0);
-    groupBoxLayout->addWidget(labelLineEdit, 1, 1);
-
-    QLabel *infoLabel = new QLabel(
-        "Область создана булевой операцией.\n"
-        "Редактирование её геометрии пока недоступно.", groupBox);
-    infoLabel->setWordWrap(true);
-    groupBoxLayout->addWidget(infoLabel, 2, 0, 1, 2);
-
-    connect(labelLineEdit, &QLineEdit::textChanged, domain, &Domain::setLabel);
-    connect(labelLineEdit, &QLineEdit::textChanged,
-            this, &SettingsPanel::changeLabelPrimitiveOnListWidget);
+    addHeader("Расчётная область");
+    addNameRow(dom->getLabel(),
+               [dom](const QString &v) { dom->setLabel(v); });
+    addInfoRow("Область создана булевой операцией.\n"
+               "Редактирование её геометрии пока недоступно.");
 }
 
-void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive){
-
-    clearGroupBox();
-}
-
-void SettingsPanel::addImportPrimitiveSettings(Primitive *primitive){
-
-    clearGroupBox();
-}
-
-void SettingsPanel::clearSettings(){
-    clearGroupBox();
-
-    QLabel *beginSettingsPanelLabel = new QLabel("Панель настроек", groupBox);
-    beginSettingsPanelLabel->setAlignment(Qt::AlignCenter);
-    groupBoxLayout->addWidget(beginSettingsPanelLabel);
-
-    buildButton = nullptr;
-}
-
-void SettingsPanel::showDefaultSettings() {
-    currentMesh = nullptr;
-    clearGroupBox();
-
-    QLabel *label = new QLabel("Панель настроек", groupBox);
-    label->setAlignment(Qt::AlignCenter);
-    groupBoxLayout->addWidget(label);
-}
+// ============================================================================
+// Сетка и дефолт
+// ============================================================================
 
 void SettingsPanel::showMeshSettings(Mesh *mesh) {
     if (!mesh) return;
     currentMesh = mesh;
     clearGroupBox();
 
-    buildButton = new LosmocPushButton("Построить сетку", groupBox);
-    buildButton->setObjectName("buildButton");
-    groupBoxLayout->addWidget(buildButton, 0, 1);
-
-    QLabel *title = new QLabel("Сетка (МКР)", groupBox);
-    title->setFont(QFont("Segoe UI", 15));
-    groupBoxLayout->addWidget(title, 0, 0);
-
-    QLabel *dxLabel = new QLabel("Шаг по X (dx):", groupBox);
-    QDoubleSpinBox *dxSpin = new QDoubleSpinBox(groupBox);
-    dxSpin->setRange(0.001, 100.0);
-    dxSpin->setDecimals(3);
-    dxSpin->setValue(mesh->getDx());
-
-    QLabel *dyLabel = new QLabel("Шаг по Y (dy):", groupBox);
-    QDoubleSpinBox *dySpin = new QDoubleSpinBox(groupBox);
-    dySpin->setRange(0.001, 100.0);
-    dySpin->setDecimals(3);
-    dySpin->setValue(mesh->getDy());
-
-    groupBoxLayout->addWidget(dxLabel, 1, 0);
-    groupBoxLayout->addWidget(dxSpin, 1, 1);
-    groupBoxLayout->addWidget(dyLabel, 2, 0);
-    groupBoxLayout->addWidget(dySpin, 2, 1);
-
-    QLabel *hint = new QLabel(
-        "Сетка построится по всем имеющимся расчётным областям.\n"
-        "Узлы внутри вырезанных отверстий будут исключены.",
-        groupBox);
-    hint->setWordWrap(true);
-    groupBoxLayout->addWidget(hint, 3, 0, 1, 2);
-
-    connect(dxSpin, &QDoubleSpinBox::valueChanged, this, [mesh](double val) {
-        if (mesh) mesh->setDx(val);
-    });
-    connect(dySpin, &QDoubleSpinBox::valueChanged, this, [mesh](double val) {
-        if (mesh) mesh->setDy(val);
-    });
-    connect(buildButton, &QPushButton::clicked,
-            this, &SettingsPanel::meshBuildRequested);
+    addHeader("Сетка (МКР)", BuildAction::Mesh, "Построить сетку");
+    addSpinRow("Шаг по X (dx)", mesh->getDx(), 0.001, 100.0, 3,
+               [mesh](double v) { mesh->setDx(v); });
+    addSpinRow("Шаг по Y (dy)", mesh->getDy(), 0.001, 100.0, 3,
+               [mesh](double v) { mesh->setDy(v); });
+    addInfoRow("Сетка построится по всем имеющимся расчётным областям.\n"
+               "Узлы внутри вырезанных отверстий будут исключены.");
 }
 
+void SettingsPanel::showDefaultSettings() {
+    currentMesh = nullptr;
+    clearGroupBox();
+    addInfoRow("Панель настроек", Qt::AlignCenter);
+}
+
+void SettingsPanel::clearSettings() {
+    currentMesh = nullptr;
+    clearGroupBox();
+    addInfoRow("Панель настроек", Qt::AlignCenter);
+}

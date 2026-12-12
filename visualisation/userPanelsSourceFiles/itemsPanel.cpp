@@ -3,6 +3,7 @@
 #include "..\\..\\logic\\geometryModule\\header\\rectangle.h"
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
+#include "..\\..\\logic\\geometryModule\\header\\polygon.h"
 #include "..\\..\\logic\\geometryModule\\header\\domain.h"
 
 #include <QPainterPath>
@@ -10,6 +11,8 @@
 #include <QMenu>
 #include <QShortcut>
 #include <QMessageBox>
+#include <functional>
+#include <QVector>
 
 ItemsPanel::ItemsPanel(QWidget *parent):QWidget(parent){
     setupUI();
@@ -129,64 +132,49 @@ void ItemsPanel::changePrimitiveName(QListWidgetItem *item){
     geometryItemsList[index]->setLabel(item->text());
 }
 
-void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon){
+void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon) {
 
-    int primitiveCount = 0;
+    // Таблица фабрик: имя на тулбаре → тип → конструктор
+    struct Factory {
+        QString typeName;
+        PrimitiveType type;
+        std::function<Primitive*(const QString&)> create;
+    };
 
-    if(text == "Квадрат"){
+    static const QVector<Factory> factories = {
+        {"Квадрат", PrimitiveType::Square,
+         [](const QString &n) { return static_cast<Primitive*>(new Square(n)); }},
+        {"Прямоугольник", PrimitiveType::Rectangle,
+         [](const QString &n) { return static_cast<Primitive*>(new Rectangle(n)); }},
+        {"Круг", PrimitiveType::Circle,
+         [](const QString &n) { return static_cast<Primitive*>(new Circle(n)); }},
+        {"Линия", PrimitiveType::Line,
+         [](const QString &n) { return static_cast<Primitive*>(new Line(n)); }},
+        {"Полигон", PrimitiveType::Polygon,
+         [](const QString &n) { return static_cast<Primitive*>(new Polygon(n)); }},
+    };
+
+    for (const Factory &f : factories) {
+        if (f.typeName != text) continue;
+
+        // Считаем существующие примитивы этого типа для имени «N+1»
+        int count = 0;
         for (Primitive *p : geometryItemsList)
-            if (p->primitiveType() == PrimitiveType::Square) primitiveCount++;
-        Square *square = new Square(QString("Квадрат %1").arg(primitiveCount+1));
-        geometryItemsList.append(square);
-        if (!geometryItemsList.isEmpty()) {
-                itemIcons.insert(geometryItemsList.last(), icon);
-            }
-        QListWidgetItem *item = new QListWidgetItem(icon, square->getLabel());
+            if (p->primitiveType() == f.type) count++;
+
+        Primitive *primitive = f.create(QString("%1 %2").arg(f.typeName).arg(count + 1));
+        geometryItemsList.append(primitive);
+        itemIcons.insert(primitive, icon);
+
+        QListWidgetItem *item = new QListWidgetItem(icon, primitive->getLabel());
         item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         itemsListWidget->addItem(item);
         itemsListWidget->setCurrentItem(item);
+        return;
     }
-    else if(text == "Прямоугольник"){
-        for (Primitive *p : geometryItemsList)
-            if (p->primitiveType() == PrimitiveType::Rectangle) primitiveCount++;
-        Rectangle *rectangle = new Rectangle(QString("Прямоугольник %1").arg(primitiveCount+1));
-        geometryItemsList.append(rectangle);
-        if (!geometryItemsList.isEmpty()) {
-                itemIcons.insert(geometryItemsList.last(), icon);
-            }
-        QListWidgetItem *item = new QListWidgetItem(icon, rectangle->getLabel());
-        item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
-        itemsListWidget->addItem(item);
-        itemsListWidget->setCurrentItem(item);
-    }
-    else if(text == "Круг"){
-        for (Primitive *p : geometryItemsList)
-            if (p->primitiveType() == PrimitiveType::Circle) primitiveCount++;
-        Circle *circle = new Circle(QString("Круг %1").arg(primitiveCount+1));
-        geometryItemsList.append(circle);
-        if (!geometryItemsList.isEmpty()) {
-                itemIcons.insert(geometryItemsList.last(), icon);
-            }
-        QListWidgetItem *item = new QListWidgetItem(icon, circle->getLabel());
-        item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
-        itemsListWidget->addItem(item);
-        itemsListWidget->setCurrentItem(item);
-    }
-    else if(text == "Линия"){
-        for (Primitive *p : geometryItemsList)
-            if (p->primitiveType() == PrimitiveType::Line) primitiveCount++;
-        Line *line = new Line(QString("Линия %1").arg(primitiveCount+1));
-        geometryItemsList.append(line);
-        if (!geometryItemsList.isEmpty()) {
-                itemIcons.insert(geometryItemsList.last(), icon);
-            }
-        QListWidgetItem *item = new QListWidgetItem(icon, line->getLabel());
-        item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
-        itemsListWidget->addItem(item);
-        itemsListWidget->setCurrentItem(item);
-    }
-    // Ветка «Полигон/Импорт» намеренно убрана — для неё нет классов модели,
-    // добавление в список без объекта в geometryItemsList ломало индексы.
+
+    // Сюда попадаем, если с тулбара пришёл неизвестный text
+    // (например, если добавите кнопку без записи в таблице).
 }
 
 void ItemsPanel::itemIsChecked(QListWidgetItem *current, QListWidgetItem *previous){
@@ -333,4 +321,9 @@ void ItemsPanel::setActiveSection(const QString &section) {
 
     // Сбрасываем панель настроек на дефолтную при смене раздела
     emit noPrimitiveSelected();
+}
+
+ItemsPanel::~ItemsPanel() {
+    qDeleteAll(geometryItemsList);
+    geometryItemsList.clear();
 }

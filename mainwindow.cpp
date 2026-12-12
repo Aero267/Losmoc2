@@ -1,18 +1,11 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include "logic/geometryModule/header/mesh.h"
-#include "logic/geometryModule/header/primitive.h"
 #include "logic/meshModule/meshGenerator.h"
 
 #include <QSplitter>
 #include <QVBoxLayout>
 #include <QLabel>
-#include <QTextEdit>
-#include <QLineEdit>
-#include <QGroupBox>
 #include <QMessageBox>
-#include <QDebug>
-#include <QPainterPath>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -23,21 +16,23 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowIcon(QPixmap("icons\\Losmoc.png"));
     setMinimumHeight(600);
     setMinimumWidth(900);
+
+    globalMesh = new Mesh();
+
     createMenu();
     createToolBars();
-    globalMesh = new Mesh();
     createCentralWidget();
-
 }
 
-void MainWindow::createMenu(){
+void MainWindow::createMenu()
+{
     menu = new MenuPanel(this);
     setMenuBar(menu);
     connect(menu, &MenuPanel::quitActionTriggered, this, &QApplication::quit);
 }
 
-void MainWindow::createToolBars(){
-
+void MainWindow::createToolBars()
+{
     leftToolBar = new LeftToolBar(this);
     addToolBar(Qt::LeftToolBarArea, leftToolBar);
     upToolBar = new UpToolBar(this);
@@ -51,8 +46,8 @@ void MainWindow::createToolBars(){
     connect(leftToolBar, &LeftToolBar::resultsToolBarActionTriggered, upToolBar, &UpToolBar::addResultsActions);
 }
 
-void  MainWindow::createCentralWidget(){
-
+void MainWindow::createCentralWidget()
+{
     mainContainer = new QWidget(this);
 
     leftWindow = new QWidget(mainContainer);
@@ -60,30 +55,25 @@ void  MainWindow::createCentralWidget(){
     rightWindow = new QWidget(mainContainer);
 
     QSplitter *splitter = new QSplitter(Qt::Horizontal, mainContainer);
-
     splitter->addWidget(leftWindow);
     splitter->addWidget(centralWindow);
     splitter->addWidget(rightWindow);
 
     QVBoxLayout *mainLayout = new QVBoxLayout(mainContainer);
     mainLayout->addWidget(splitter);
-    mainContainer->setLayout(mainLayout);
-
-    QVBoxLayout *leftWindowLayout = new QVBoxLayout;
-    QVBoxLayout *centralWindowLayout = new QVBoxLayout;
-    QVBoxLayout *rightWindowLayout = new QVBoxLayout;
-
-    leftWindow->setLayout(leftWindowLayout);
-    centralWindow->setLayout(centralWindowLayout);
-    rightWindow->setLayout(rightWindowLayout);
-
-    leftWindowLayout->setAlignment(Qt::AlignTop);
-    centralWindowLayout->setAlignment(Qt::AlignTop);
-    rightWindowLayout->setAlignment(Qt::AlignTop);
 
     setCentralWidget(mainContainer);
 
-    //####################################### Для leftWindow #######################################
+    createLeftPanel();
+    createCentralPanel();
+    createRightPanel();
+    setupConnections();
+}
+
+void MainWindow::createLeftPanel()
+{
+    QVBoxLayout *layout = new QVBoxLayout(leftWindow);
+    layout->setAlignment(Qt::AlignTop);
 
     QLabel *itemsLabel = new QLabel("Элементы", leftWindow);
     itemsLabel->setAlignment(Qt::AlignHCenter);
@@ -91,21 +81,14 @@ void  MainWindow::createCentralWidget(){
 
     itemsPanel = new ItemsPanel(leftWindow);
 
-    leftWindowLayout->addWidget(itemsLabel);
-    leftWindowLayout->addWidget(itemsPanel);
+    layout->addWidget(itemsLabel);
+    layout->addWidget(itemsPanel);
+}
 
-    connect(upToolBar, &UpToolBar::squareToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-    connect(upToolBar, &UpToolBar::rectangleToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-    connect(upToolBar, &UpToolBar::circleToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-    connect(upToolBar, &UpToolBar::lineToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-    connect(upToolBar, &UpToolBar::polygonToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-    connect(upToolBar, &UpToolBar::importToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
-
-    connect(upToolBar, &UpToolBar::subtractToolBarActionTriggered, itemsPanel, &ItemsPanel::performSubtractOperation);
-
-    //##############################################################################################
-
-    //####################################### Для centralWindow #######################################
+void MainWindow::createCentralPanel()
+{
+    QVBoxLayout *layout = new QVBoxLayout(centralWindow);
+    layout->setAlignment(Qt::AlignTop);
 
     QLabel *settingsLabel = new QLabel("Настройки", centralWindow);
     settingsLabel->setAlignment(Qt::AlignHCenter);
@@ -113,27 +96,14 @@ void  MainWindow::createCentralWidget(){
 
     settings = new SettingsPanel(centralWindow);
 
-    centralWindowLayout->addWidget(settingsLabel);
-    centralWindowLayout->addWidget(settings);
+    layout->addWidget(settingsLabel);
+    layout->addWidget(settings);
+}
 
-    //смена элемента в списке изменяет окно с настройками
-    connect(itemsPanel, &ItemsPanel::primitiveIsChecked, settings, &SettingsPanel::processingOfChangedSettingsPanel);
-    //изменение названия примитива в настройках обновляет содержимое списка элементов
-    connect(settings, &SettingsPanel::labelOfPrimitiveIsChanged, itemsPanel, &ItemsPanel::updateListWidget);
-
-    //обработка удаления примитива
-
-    // Пустой список → очистить панель настроек
-    connect(itemsPanel, &ItemsPanel::noPrimitiveSelected,settings, &SettingsPanel::clearSettings);
-
-    // Удалили примитив → пересобрать графику
-    connect(itemsPanel, &ItemsPanel::primitivesChanged,this, [this]() {graphicPanel->buildAll(itemsPanel->getAllPrimitives());});
-
-    //##############################################################################################
-
-
-
-    //####################################### Для rightWindow #######################################
+void MainWindow::createRightPanel()
+{
+    QVBoxLayout *layout = new QVBoxLayout(rightWindow);
+    layout->setAlignment(Qt::AlignTop);
 
     QLabel *graphicsLabel = new QLabel("Графическое окно", rightWindow);
     graphicsLabel->setAlignment(Qt::AlignHCenter);
@@ -142,34 +112,57 @@ void  MainWindow::createCentralWidget(){
     graphicPanel = new GraphicPanel(rightWindow);
     LogPanel *logPanel = new LogPanel(rightWindow);
 
-    rightWindowLayout->addWidget(graphicsLabel);
-    rightWindowLayout->addWidget(graphicPanel);
-    rightWindowLayout->addWidget(logPanel);
-
-    connect(settings, &SettingsPanel::buildAllRequested,this, [this]() {graphicPanel->buildAll(itemsPanel->getAllPrimitives());});
-    connect(graphicPanel, &GraphicPanel::graphicsSelectionChanged, itemsPanel, &ItemsPanel::selectPrimitives);
-    connect(itemsPanel, &ItemsPanel::listSelectionChanged, graphicPanel, &GraphicPanel::selectPrimitives);
-
-    // Переключение на раздел "Сетка"
-    connect(leftToolBar, &LeftToolBar::meshToolBarActionTriggered,
-            this, [this]() {
-                itemsPanel->setActiveSection("Mesh");
-                settings->showMeshSettings(globalMesh);
-            });
-
-    // Переключение на раздел "Геометрия"
-    connect(leftToolBar, &LeftToolBar::geometryToolBarActionTriggered,this, [this]() {
-                itemsPanel->setActiveSection("Geometry");
-                settings->showDefaultSettings();
-            });
-
-    // Кнопка "Построить сетку" в настройках → обработчик
-    connect(settings, &SettingsPanel::meshBuildRequested, this, &MainWindow::onBuildMesh);
-
-    //##############################################################################################
+    layout->addWidget(graphicsLabel);
+    layout->addWidget(graphicPanel);
+    layout->addWidget(logPanel);
 }
 
-void MainWindow::onBuildMesh() {
+void MainWindow::setupConnections()
+{
+    // --- Тулбар геометрии → ItemsPanel ---
+    connect(upToolBar, &UpToolBar::squareToolBarActionTriggered,    itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::rectangleToolBarActionTriggered, itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::circleToolBarActionTriggered,    itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::lineToolBarActionTriggered,      itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::polygonToolBarActionTriggered,   itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::importToolBarActionTriggered,    itemsPanel, &ItemsPanel::addPrimitive);
+    connect(upToolBar, &UpToolBar::subtractToolBarActionTriggered,  itemsPanel, &ItemsPanel::performSubtractOperation);
+
+    // --- ItemsPanel ↔ SettingsPanel ---
+    connect(itemsPanel, &ItemsPanel::primitiveIsChecked,   settings, &SettingsPanel::processingOfChangedSettingsPanel);
+    connect(settings,   &SettingsPanel::labelOfPrimitiveIsChanged, itemsPanel, &ItemsPanel::updateListWidget);
+    connect(itemsPanel, &ItemsPanel::noPrimitiveSelected,  settings, &SettingsPanel::clearSettings);
+
+    // --- ItemsPanel → GraphicPanel (пересборка после удаления/вычитания) ---
+    connect(itemsPanel, &ItemsPanel::primitivesChanged, this, [this]() {
+        graphicPanel->buildAll(itemsPanel->getAllPrimitives());
+    });
+
+    // --- SettingsPanel → GraphicPanel (Build all) ---
+    connect(settings, &SettingsPanel::buildAllRequested, this, [this]() {
+        graphicPanel->buildAll(itemsPanel->getAllPrimitives());
+    });
+
+    // --- Синхронизация выделения между списком и графикой ---
+    connect(graphicPanel, &GraphicPanel::graphicsSelectionChanged, itemsPanel, &ItemsPanel::selectPrimitives);
+    connect(itemsPanel,  &ItemsPanel::listSelectionChanged,        graphicPanel, &GraphicPanel::selectPrimitives);
+
+    // --- Переключение разделов левой панели ---
+    connect(leftToolBar, &LeftToolBar::geometryToolBarActionTriggered, this, [this]() {
+        itemsPanel->setActiveSection("Geometry");
+        settings->showDefaultSettings();
+    });
+    connect(leftToolBar, &LeftToolBar::meshToolBarActionTriggered, this, [this]() {
+        itemsPanel->setActiveSection("Mesh");
+        settings->showMeshSettings(globalMesh);
+    });
+
+    // --- Кнопка "Построить сетку" ---
+    connect(settings, &SettingsPanel::meshBuildRequested, this, &MainWindow::onBuildMesh);
+}
+
+void MainWindow::onBuildMesh()
+{
     if (!globalMesh) return;
     auto r = MeshGenerator::generate(*globalMesh, itemsPanel->getAllPrimitives());
     if (!r.ok) {
@@ -185,5 +178,6 @@ void MainWindow::onBuildMesh() {
 
 MainWindow::~MainWindow()
 {
+    delete globalMesh;
     delete ui;
 }

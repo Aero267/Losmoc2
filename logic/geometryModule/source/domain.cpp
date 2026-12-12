@@ -14,21 +14,28 @@ void Domain::extractTopology(const QPainterPath &path) {
     vertices.clear();
     edges.clear();
 
-    // toSubpathPolygons() разбивает путь на независимые замкнутые контуры
-    // (для "прямоугольник минус круг" их будет два: внешний контур и контур отверстия)
-    QList<QPolygonF> contours = path.toSubpathPolygons();
+    // --- ХАК: Повышаем детализацию ---
+    // Увеличиваем путь в 1000 раз, чтобы Qt сгенерировал много точек
+    QTransform scaleUp;
+    scaleUp.scale(1000.0, 1000.0);
+    QList<QPolygonF> contours = scaleUp.map(path).toSubpathPolygons();
 
-    for (const QPolygonF &poly : contours) {
+    // Матрица для возврата координат обратно
+    QTransform scaleDown;
+    scaleDown.scale(0.001, 0.001);
+
+    for (QPolygonF poly : contours) {
         if (poly.size() < 2) continue;
+
+        // Возвращаем координаты обратно к нормальным размерам
+        poly = scaleDown.map(poly);
 
         int firstIndexInContour = -1;
         int prevIndex = -1;
 
         for (const QPointF &pt : poly) {
-            // Ищем, есть ли уже такая вершина в общем списке
             int currentIndex = -1;
             for (int i = 0; i < vertices.size(); ++i) {
-                // qFuzzyCompare может глючить на нулях, используем модуль разности
                 if (qAbs(vertices[i].pos.x() - pt.x()) < 1e-6 &&
                     qAbs(vertices[i].pos.y() - pt.y()) < 1e-6) {
                     currentIndex = i;
@@ -36,7 +43,6 @@ void Domain::extractTopology(const QPainterPath &path) {
                 }
             }
 
-            // Если вершины нет — добавляем новую
             if (currentIndex == -1) {
                 vertices.append({pt});
                 currentIndex = vertices.size() - 1;
@@ -46,14 +52,12 @@ void Domain::extractTopology(const QPainterPath &path) {
                 firstIndexInContour = currentIndex;
             }
 
-            // Соединяем с предыдущей вершиной
             if (prevIndex != -1 && prevIndex != currentIndex) {
                 edges.append({prevIndex, currentIndex});
             }
             prevIndex = currentIndex;
         }
 
-        // Замыкаем контур (последнее ребро к первой вершине)
         if (prevIndex != -1 && firstIndexInContour != -1 && prevIndex != firstIndexInContour) {
             edges.append({prevIndex, firstIndexInContour});
         }

@@ -47,7 +47,7 @@ qt_add_executable(Losmoc
     logic/geometryModule/source/circle.cpp
     logic/geometryModule/header/line.h
     logic/geometryModule/source/line.cpp
-    style.qss
+    build/Qt_6_11_1_shared_Release/style.qss
     logic/geometryModule/header/domain.h
     logic/geometryModule/source/domain.cpp
     visualisation/userWidgetsHeaderFiles/gridGraphicsView.h
@@ -57,6 +57,8 @@ qt_add_executable(Losmoc
     logic/meshModule/meshGenerator.h
     logic/meshModule/meshGenerator.cpp
     logic/geometryModule/source/primitive.cpp
+    logic/geometryModule/header/polygon.h
+    logic/geometryModule/source/polygon.cpp
 
 
 
@@ -73,7 +75,6 @@ target_link_libraries(Losmoc
     PRIVATE
         Qt6::Core
         Qt6::Widgets
-        ${QWT_LIBRARY}
 )
 
 install(TARGETS Losmoc
