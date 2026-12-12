@@ -57,6 +57,7 @@ private:
 
 private slots:
     void onBuildMesh();
+    void onExportMesh();
 };
 
 #endif // MAINWINDOW_H

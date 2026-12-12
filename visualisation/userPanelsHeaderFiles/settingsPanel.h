@@ -26,6 +26,7 @@ signals:
     void labelOfPrimitiveIsChanged();
     void buildAllRequested();
     void meshBuildRequested();
+    void exportMeshRequested();
 
 private:
     enum class BuildAction { None, Geometry, Mesh };

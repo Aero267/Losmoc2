@@ -6,6 +6,9 @@
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QFileDialog>
+#include <QFile>
+#include <QDataStream> // Не обязательно, можно писать через reinterpret_cast
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -58,6 +61,18 @@ void MainWindow::createCentralWidget()
     splitter->addWidget(leftWindow);
     splitter->addWidget(centralWindow);
     splitter->addWidget(rightWindow);
+
+    // Задаем начальные размеры панелей (в пикселях)
+    splitter->setSizes({ 250, 350, 800 });
+
+    // Запрещаем панелям полностью сворачиваться в ноль при перетаскивании
+    splitter->setChildrenCollapsible(false);
+
+    // Даем правой панели (индекс 2) приоритет при растягивании окна,
+    // чтобы графическое окно занимало всё свободное место
+    splitter->setStretchFactor(0, 0); // Левая - фиксированная
+    splitter->setStretchFactor(1, 0); // Центральная - фиксированная
+    splitter->setStretchFactor(1.5, 1); // Правая - растягивается
 
     QVBoxLayout *mainLayout = new QVBoxLayout(mainContainer);
     mainLayout->addWidget(splitter);
@@ -151,14 +166,21 @@ void MainWindow::setupConnections()
     connect(leftToolBar, &LeftToolBar::geometryToolBarActionTriggered, this, [this]() {
         itemsPanel->setActiveSection("Geometry");
         settings->showDefaultSettings();
+        graphicPanel->showMesh(nullptr); // <--- Скрываем сетку
     });
+
     connect(leftToolBar, &LeftToolBar::meshToolBarActionTriggered, this, [this]() {
         itemsPanel->setActiveSection("Mesh");
         settings->showMeshSettings(globalMesh);
+        if (globalMesh && !globalMesh->isEmpty()) {
+            graphicPanel->showMesh(globalMesh); // <--- Показываем сетку, если она построена
+        }
     });
 
     // --- Кнопка "Построить сетку" ---
     connect(settings, &SettingsPanel::meshBuildRequested, this, &MainWindow::onBuildMesh);
+    // --- Кнопка "Экспортировать сетку" ---
+    connect(settings, &SettingsPanel::exportMeshRequested, this, &MainWindow::onExportMesh);
 }
 
 void MainWindow::onBuildMesh()
@@ -174,6 +196,94 @@ void MainWindow::onBuildMesh()
         QString("Размер: %1 × %2 = %3 узлов\nАктивных: %4\nНеактивных: %5")
             .arg(r.nx).arg(r.ny).arg(r.nx * r.ny)
             .arg(r.activeCount).arg(r.inactiveCount));
+}
+
+void MainWindow::onExportMesh() {
+    if (!globalMesh || globalMesh->isEmpty()) {
+        QMessageBox::warning(this, "Экспорт", "Сначала постройте сетку.");
+        return;
+    }
+
+    // 1. Подтверждение
+    auto answer = QMessageBox::question(this, "Экспорт сетки",
+        "Вы уверены, что хотите экспортировать текущую сетку?",
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes) return;
+
+    // 2. Диалог выбора файла с фильтрами форматов
+    QString selectedFilter;
+    QString fileName = QFileDialog::getSaveFileName(this, "Сохранить сетку",
+        "ind_cell.grd",
+        "Бинарный формат (*.grd);;Текстовый формат (*.txt);;Все файлы (*)",
+        &selectedFilter);
+    if (fileName.isEmpty()) return;
+
+    // Определяем, какой формат выбран (по фильтру или по расширению)
+    bool isText = selectedFilter.contains("txt") || fileName.endsWith(".txt", Qt::CaseInsensitive);
+
+    // 3. Открываем файл (добавляем флаг Text для текстового режима)
+    QFile file(fileName);
+    QIODevice::OpenMode mode = QIODevice::WriteOnly;
+    if (isText) mode |= QIODevice::Text;
+
+    if (!file.open(mode)) {
+        QMessageBox::critical(this, "Ошибка", "Не удалось открыть файл для записи.");
+        return;
+    }
+
+    short sNx = static_cast<short>(globalMesh->getNx());
+    short sNy = static_cast<short>(globalMesh->getNy());
+
+    double xmin = globalMesh->getX0();
+    double xmax = xmin + (sNx - 1) * globalMesh->getDx();
+
+    // Инверсия Y: в сцене Y растет вниз, а в модели (и файле) — вверх
+    double ymax = -globalMesh->getY0();
+    double ymin = ymax - (sNy - 1) * globalMesh->getDy();
+
+    double zmin = 0.0;
+    double zmax = 0.0;
+
+    if (isText) {
+        // --- ТЕКСТОВЫЙ ФОРМАТ ---
+        QTextStream out(&file);
+        out << sNx << " " << sNy << "\n";
+        out << xmin << " " << xmax << "\n";
+        out << ymin << " " << ymax << "\n";
+
+        // Массив (0 или 1)
+        for (int j = 0; j < sNy; ++j) {
+            for (int i = 0; i < sNx; ++i) {
+                const MeshNode *node = globalMesh->at(i, j);
+                out << (node->isActive ? 1 : 0);
+                if (i < sNx - 1) out << " ";
+            }
+            out << "\n"; // Перенос строки после каждого ряда по X
+        }
+    } else {
+        // --- БИНАРНЫЙ ФОРМАТ (как у научрука) ---
+        file.write("DSBB", 4);
+        file.write(reinterpret_cast<const char*>(&sNx), sizeof(short));
+        file.write(reinterpret_cast<const char*>(&sNy), sizeof(short));
+        file.write(reinterpret_cast<const char*>(&xmin), sizeof(double));
+        file.write(reinterpret_cast<const char*>(&xmax), sizeof(double));
+        file.write(reinterpret_cast<const char*>(&ymin), sizeof(double));
+        file.write(reinterpret_cast<const char*>(&ymax), sizeof(double));
+        file.write(reinterpret_cast<const char*>(&zmin), sizeof(double));
+        file.write(reinterpret_cast<const char*>(&zmax), sizeof(double));
+
+        for (int j = 0; j < sNy; ++j) {
+            for (int i = 0; i < sNx; ++i) {
+                const MeshNode *node = globalMesh->at(i, j);
+                float zf = node->isActive ? 1.0f : 0.0f;
+                file.write(reinterpret_cast<const char*>(&zf), sizeof(float));
+            }
+        }
+    }
+
+    file.close();
+    QMessageBox::information(this, "Успех",
+        QString("Сетка успешно экспортирована в %1").arg(isText ? "текстовый" : "бинарный"));
 }
 
 MainWindow::~MainWindow()

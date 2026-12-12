@@ -352,6 +352,13 @@ void SettingsPanel::showMeshSettings(Mesh *mesh) {
     clearGroupBox();
 
     addHeader("Сетка (МКР)", BuildAction::Mesh, "Построить сетку");
+
+    LosmocPushButton *exportBtn = new LosmocPushButton("Экспорт сетки", groupBox);
+    exportBtn->setObjectName("buildButton"); // Чтобы она была синей
+    groupBoxLayout->addWidget(exportBtn, currentRow, 1);
+    currentRow++;
+    connect(exportBtn, &QPushButton::clicked, this, &SettingsPanel::exportMeshRequested);
+
     addSpinRow("Шаг по X (dx)", mesh->getDx(), 0.001, 100.0, 3,
                [mesh](double v) { mesh->setDx(v); });
     addSpinRow("Шаг по Y (dy)", mesh->getDy(), 0.001, 100.0, 3,

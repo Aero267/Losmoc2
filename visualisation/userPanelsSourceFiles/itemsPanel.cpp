@@ -209,11 +209,6 @@ void ItemsPanel::performSubtractOperation() {
         QMessageBox::warning(this, "Ошибка", "Линии не имеют площади.");
         return;
     }
-    if (p1->primitiveType() == PrimitiveType::Domain || p2->primitiveType() == PrimitiveType::Domain) {
-        QMessageBox::warning(this, "Ошибка",
-            "Операции над областями будут добавлены позже. Выберите два простых примитива.");
-        return;
-    }
 
     QPainterPath path1 = p1->getPath();
     QPainterPath path2 = p2->getPath();
@@ -224,29 +219,63 @@ void ItemsPanel::performSubtractOperation() {
         return;
     }
 
-    // База — та фигура, у которой bounding box больше по площади
-    QRectF bb1 = path1.boundingRect();
-    QRectF bb2 = path2.boundingRect();
-    double area1 = bb1.width() * bb1.height();
-    double area2 = bb2.width() * bb2.height();
+    // Определяем Базу (из чего вычитаем) и Вычитаемое
+    Primitive *base = nullptr;
+    Primitive *subtrahend = nullptr;
+    QString newDomainName;
 
-    Primitive *base       = (area1 >= area2) ? p1 : p2;
-    Primitive *subtrahend = (area1 >= area2) ? p2 : p1;
+    // Если одна из фигур — Область, то именно она является базой
+    if (p1->primitiveType() == PrimitiveType::Domain && p2->primitiveType() != PrimitiveType::Domain) {
+        base = p1;
+        subtrahend = p2;
+        newDomainName = p1->getLabel(); // Наследуем имя области
+    }
+    else if (p2->primitiveType() == PrimitiveType::Domain && p1->primitiveType() != PrimitiveType::Domain) {
+        base = p2;
+        subtrahend = p1;
+        newDomainName = p2->getLabel();
+    }
+    else {
+        // Если обе фигуры Области (или обе простые), вычитаем меньшую из большей
+        QRectF bb1 = path1.boundingRect();
+        QRectF bb2 = path2.boundingRect();
+        double area1 = bb1.width() * bb1.height();
+        double area2 = bb2.width() * bb2.height();
 
-    QPainterPath result = base->getPath().subtracted(subtrahend->getPath());
+        base       = (area1 >= area2) ? p1 : p2;
+        subtrahend = (area1 >= area2) ? p2 : p1;
+
+        if (base->primitiveType() == PrimitiveType::Domain) {
+            newDomainName = base->getLabel();
+        }
+    }
+
+    // Увеличиваем фигуры в 1000 раз перед вычитанием,
+    // чтобы Qt сгенерировал очень много точек и круг остался кругом, а не октагоном.
+    QTransform scaleUp;
+    scaleUp.scale(1000.0, 1000.0);
+    QTransform scaleDown;
+    scaleDown.scale(0.001, 0.001);
+
+    QPainterPath result = scaleDown.map(
+        scaleUp.map(base->getPath()).subtracted(scaleUp.map(subtrahend->getPath()))
+    );
 
     if (result.isEmpty()) {
         QMessageBox::warning(this, "Ошибка",
-            "Результат вычитания пуст (круг полностью перекрыл прямоугольник?).");
+            "Результат вычитания пуст (фигура полностью перекрыла область?).");
         return;
     }
 
-    // Уникальное имя для новой области
-    int domainCount = 0;
-    for (Primitive *p : geometryItemsList)
-        if (p->primitiveType() == PrimitiveType::Domain) domainCount++;
+    // Если имя не унаследовано от старой области, генерируем новое
+    if (newDomainName.isEmpty()) {
+        int domainCount = 0;
+        for (Primitive *p : geometryItemsList)
+            if (p->primitiveType() == PrimitiveType::Domain) domainCount++;
+        newDomainName = QString("Область %1").arg(domainCount + 1);
+    }
 
-    Domain *newDomain = new Domain(QString("Область %1").arg(domainCount + 1), result);
+    Domain *newDomain = new Domain(newDomainName, result);
 
     // Удаляем старые примитивы, добавляем новую область
     itemsListWidget->blockSignals(true);
@@ -255,14 +284,18 @@ void ItemsPanel::performSubtractOperation() {
     int lowIndex  = qMin(index1, index2);
 
     Primitive *old1 = geometryItemsList.takeAt(highIndex);
-    delete itemsListWidget->takeItem(highIndex);   // QListWidgetItem — безопасно удалять сразу
-    old1->deleteLater();                            // примитив удалится после текущего события
+    delete itemsListWidget->takeItem(highIndex);
+    old1->deleteLater();
 
     Primitive *old2 = geometryItemsList.takeAt(lowIndex);
     delete itemsListWidget->takeItem(lowIndex);
     old2->deleteLater();
 
     geometryItemsList.append(newDomain);
+
+    // Наследуем иконку от базовой фигуры
+    itemIcons.insert(newDomain, itemIcons.value(base));
+
     QListWidgetItem *newItem = new QListWidgetItem(newDomain->getLabel());
     newItem->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
     itemsListWidget->addItem(newItem);
