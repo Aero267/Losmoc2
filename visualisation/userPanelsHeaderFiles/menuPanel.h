@@ -6,14 +6,19 @@
 #include <QAction>
 
 class MenuPanel: public QMenuBar{
-
     Q_OBJECT
 public:
     MenuPanel(QWidget *parent = nullptr);
+
 protected slots:
     void onQuitActionClicked();
+
 signals:
     void quitActionTriggered();
+    void saveActionTriggered();
+    void openActionTriggered();
+    void newActionTriggered();
+
 private:
     QMenu *fileMenu;
     QMenu *helpMenu;
@@ -28,6 +33,7 @@ private:
     QPixmap *newIcon = new QPixmap("icons\\new.png");
     QPixmap *closeIcon = new QPixmap("icons\\close.png");
     QPixmap *openIcon = new QPixmap("icons\\open.png");
+    QPixmap *saveIcon = new QPixmap("icons\\save.png");
 
     void setupUI();
 };

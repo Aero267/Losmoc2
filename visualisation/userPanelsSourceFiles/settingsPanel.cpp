@@ -3,12 +3,10 @@
 #include "..\\..\\logic\\geometryModule\\header\\rectangle.h"
 #include "..\\..\\logic\\geometryModule\\header\\circle.h"
 #include "..\\..\\logic\\geometryModule\\header\\line.h"
+#include "..\\..\\logic\\geometryModule\\header\\polygon.h"
 #include "..\\..\\logic\\geometryModule\\header\\domain.h"
 #include "..\\..\\logic\\geometryModule\\header\\mesh.h"
-#include "..\\..\\logic\\geometryModule\\header\\polygon.h"
 
-#include <QTableWidget>
-#include <QHeaderView>
 #include <QVBoxLayout>
 #include <QLineEdit>
 #include <QLabel>
@@ -16,6 +14,9 @@
 #include <QDoubleSpinBox>
 #include <QPushButton>
 #include <QIcon>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <cmath>
 
 SettingsPanel::SettingsPanel(QWidget *parent): QWidget(parent) {
     setupUI();
@@ -59,7 +60,7 @@ void SettingsPanel::addHeader(const QString &title, BuildAction build,
 
     if (build != BuildAction::None) {
         LosmocPushButton *btn = new LosmocPushButton(buttonText, groupBox);
-        btn->setObjectName("buildButton");   // для синего акцента в style.qss
+        btn->setObjectName("buildButton");
         if (!buttonIcon.isEmpty()) {
             QIcon icon(buttonIcon);
             if (!icon.isNull()) btn->setIcon(icon);
@@ -101,7 +102,10 @@ void SettingsPanel::addComboRow(const QString &label, const QStringList &items,
     groupBoxLayout->addWidget(combo, currentRow, 1);
 
     connect(combo, &QComboBox::currentTextChanged, this,
-            [onChange](const QString &t) { if (onChange) onChange(t); });
+            [this, onChange](const QString &t) {
+                if (onChange) onChange(t);
+                notifySourceChanged();
+            });
     currentRow++;
 }
 
@@ -120,7 +124,10 @@ void SettingsPanel::addSpinRow(const QString &label, double value,
     groupBoxLayout->addWidget(spin, currentRow, 1);
 
     connect(spin, &QDoubleSpinBox::valueChanged, this,
-            [onChange](double v) { if (onChange) onChange(v); });
+            [this, onChange](double v) {
+                if (onChange) onChange(v);
+                notifySourceChanged();
+            });
     currentRow++;
 }
 
@@ -132,20 +139,45 @@ void SettingsPanel::addInfoRow(const QString &text, Qt::Alignment align) {
     currentRow++;
 }
 
+void SettingsPanel::addBackToDomainRow() {
+    if (!editingDomain) return;
+
+    LosmocPushButton *back = new LosmocPushButton("← Назад к области", groupBox);
+    groupBoxLayout->addWidget(back, currentRow, 0, 1, 2);
+    currentRow++;
+
+    connect(back, &QPushButton::clicked, this, &SettingsPanel::returnToDomainSettings);
+
+    QLabel *editLabel = new QLabel(
+        QString("Редактирование части области: %1").arg(editingDomain->getLabel()), groupBox);
+    editLabel->setWordWrap(true);
+    editLabel->setAlignment(Qt::AlignCenter);
+    groupBoxLayout->addWidget(editLabel, currentRow, 0, 1, 2);
+    currentRow++;
+}
+
+void SettingsPanel::notifySourceChanged() {
+    if (editingDomain) {
+        editingDomain->rebuildPath();
+        emit geometryChanged();
+    }
+}
+
 // ============================================================================
 // Диспетчер
 // ============================================================================
 
 void SettingsPanel::processingOfChangedSettingsPanel(Primitive *primitive) {
     if (!primitive) return;
+    editingDomain = nullptr;  // Сбрасываем при выборе нового элемента в списке
 
     switch (primitive->primitiveType()) {
     case PrimitiveType::Square:    addSquarePrimitiveSettings(primitive); break;
     case PrimitiveType::Rectangle: addRectanglePrimitiveSettings(primitive); break;
     case PrimitiveType::Circle:    addCirclePrimitiveSettings(primitive); break;
     case PrimitiveType::Line:      addLinePrimitiveSettings(primitive); break;
-    case PrimitiveType::Domain:    addDomainPrimitiveSettings(primitive); break;
     case PrimitiveType::Polygon:   addPolygonPrimitiveSettings(primitive); break;
+    case PrimitiveType::Domain:    addDomainPrimitiveSettings(primitive); break;
     }
 }
 
@@ -157,6 +189,7 @@ void SettingsPanel::addSquarePrimitiveSettings(Primitive *primitive) {
     auto *sq = dynamic_cast<Square*>(primitive);
     if (!sq) return;
     clearGroupBox();
+    addBackToDomainRow();
 
     addHeader("Квадрат", BuildAction::Geometry,
               "Построить геометрию", "icons/geometry/build.png");
@@ -181,6 +214,7 @@ void SettingsPanel::addRectanglePrimitiveSettings(Primitive *primitive) {
     auto *r = dynamic_cast<Rectangle*>(primitive);
     if (!r) return;
     clearGroupBox();
+    addBackToDomainRow();
 
     addHeader("Прямоугольник", BuildAction::Geometry,
               "Построить геометрию", "icons/geometry/build.png");
@@ -207,6 +241,7 @@ void SettingsPanel::addCirclePrimitiveSettings(Primitive *primitive) {
     auto *c = dynamic_cast<Circle*>(primitive);
     if (!c) return;
     clearGroupBox();
+    addBackToDomainRow();
 
     addHeader("Круг", BuildAction::Geometry,
               "Построить геометрию", "icons/geometry/build.png");
@@ -233,6 +268,7 @@ void SettingsPanel::addLinePrimitiveSettings(Primitive *primitive) {
     auto *ln = dynamic_cast<Line*>(primitive);
     if (!ln) return;
     clearGroupBox();
+    addBackToDomainRow();
 
     addHeader("Линия", BuildAction::Geometry,
               "Построить геометрию", "icons/geometry/build.png");
@@ -252,19 +288,15 @@ void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive) {
     auto *poly = dynamic_cast<Polygon*>(primitive);
     if (!poly) return;
     clearGroupBox();
+    addBackToDomainRow();
 
     addHeader("Полигон", BuildAction::Geometry,
               "Построить геометрию", "icons/geometry/build.png");
-
     addNameRow(poly->getLabel(),
                [poly](const QString &v) { poly->setLabel(v); });
 
-    // Заголовок таблицы
-    QLabel *tableLabel = new QLabel("Координаты вершин:", groupBox);
-    groupBoxLayout->addWidget(tableLabel, currentRow, 0, 1, 2);
-    currentRow++;
+    addInfoRow("Координаты вершин:");
 
-    // Создаем таблицу
     QTableWidget *table = new QTableWidget(groupBox);
     table->setColumnCount(2);
     table->setHorizontalHeaderLabels({"x (м)", "y (м)"});
@@ -273,20 +305,13 @@ void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive) {
     table->setMinimumHeight(250);
     table->setSelectionBehavior(QAbstractItemView::SelectItems);
 
-    // Заполняем таблицу текущими данными
-    // Заполняем таблицу текущими данными
     QList<QPointF> vertices = poly->getVertices();
-
-    // Если полигон пустой, создаем хотя бы одну строку для ввода
     int initialRows = qMax(1, vertices.size());
     table->setRowCount(initialRows);
-
     for (int i = 0; i < vertices.size(); ++i) {
         table->setItem(i, 0, new QTableWidgetItem(QString::number(vertices[i].x())));
         table->setItem(i, 1, new QTableWidgetItem(QString::number(vertices[i].y())));
     }
-
-    // Для пустых строк (если полигон только что создан) инициализируем пустые ячейки
     for (int i = vertices.size(); i < initialRows; ++i) {
         table->setItem(i, 0, new QTableWidgetItem(""));
         table->setItem(i, 1, new QTableWidgetItem(""));
@@ -295,36 +320,33 @@ void SettingsPanel::addPolygonPrimitiveSettings(Primitive *primitive) {
     groupBoxLayout->addWidget(table, currentRow, 0, 1, 2);
     currentRow++;
 
-    // 1. Сохранение данных при изменении ячеек
-    connect(table, &QTableWidget::cellChanged, this, [poly, table](int /*row*/, int /*col*/) {
+    connect(table, &QTableWidget::cellChanged, this, [this, poly, table](int, int) {
         QList<QPointF> newVerts;
         for (int i = 0; i < table->rowCount(); ++i) {
             QTableWidgetItem *itemX = table->item(i, 0);
             QTableWidgetItem *itemY = table->item(i, 1);
-            // Если обе ячейки заполнены, добавляем точку
-            if (itemX && itemY && !itemX->text().trimmed().isEmpty() && !itemY->text().trimmed().isEmpty()) {
+            if (itemX && itemY && !itemX->text().trimmed().isEmpty()
+                && !itemY->text().trimmed().isEmpty()) {
                 bool okX, okY;
                 double x = itemX->text().toDouble(&okX);
                 double y = itemY->text().toDouble(&okY);
-                if (okX && okY) {
-                    newVerts.append(QPointF(x, y));
-                }
+                if (okX && okY) newVerts.append(QPointF(x, y));
             }
         }
         poly->setVertices(newVerts);
+        notifySourceChanged();
     });
 
-    // 2. Автоматическое добавление пустой строки (как в Comsol)
-    connect(table, &QTableWidget::cellChanged, this, [table]() {
+    connect(table, &QTableWidget::cellChanged, this, [table](int, int) {
         if (table->rowCount() == 0) return;
         int lastRow = table->rowCount() - 1;
         QTableWidgetItem *x = table->item(lastRow, 0);
         QTableWidgetItem *y = table->item(lastRow, 1);
-
-        // Если последняя строка полностью заполнена — добавляем новую пустую
         if (x && y && !x->text().trimmed().isEmpty() && !y->text().trimmed().isEmpty()) {
             table->blockSignals(true);
             table->insertRow(table->rowCount());
+            table->setItem(table->rowCount() - 1, 0, new QTableWidgetItem(""));
+            table->setItem(table->rowCount() - 1, 1, new QTableWidgetItem(""));
             table->blockSignals(false);
         }
     });
@@ -334,12 +356,63 @@ void SettingsPanel::addDomainPrimitiveSettings(Primitive *primitive) {
     auto *dom = dynamic_cast<Domain*>(primitive);
     if (!dom) return;
     clearGroupBox();
+    editingDomain = nullptr;
 
     addHeader("Расчётная область");
     addNameRow(dom->getLabel(),
                [dom](const QString &v) { dom->setLabel(v); });
-    addInfoRow("Область создана булевой операцией.\n"
-               "Редактирование её геометрии пока недоступно.");
+
+    addInfoRow("Нажмите на примитив, чтобы отредактировать его параметры.\n"
+               "Область перестроится автоматически.");
+
+    // База
+    if (Primitive *base = dom->getBasePrimitive()) {
+        LosmocPushButton *btn = new LosmocPushButton("База: " + base->getLabel(), groupBox);
+        groupBoxLayout->addWidget(btn, currentRow, 0, 1, 2);
+        currentRow++;
+        connect(btn, &QPushButton::clicked, this, [this, dom, base]() {
+            editingDomain = dom;
+            editSourcePrimitive(base);
+        });
+    }
+
+    // Вычитаемые
+    QList<Primitive*> subs = dom->getSubtractedPrimitives();
+    for (int k = 0; k < subs.size(); ++k) {
+        Primitive *sub = subs[k];
+        if (!sub) continue;
+        LosmocPushButton *btn = new LosmocPushButton(
+            QString("Вычитание %1: %2").arg(k + 1).arg(sub->getLabel()), groupBox);
+        groupBoxLayout->addWidget(btn, currentRow, 0, 1, 2);
+        currentRow++;
+        connect(btn, &QPushButton::clicked, this, [this, dom, sub]() {
+            editingDomain = dom;
+            editSourcePrimitive(sub);
+        });
+    }
+}
+
+// ============================================================================
+// Редактирование исходных примитивов
+// ============================================================================
+
+void SettingsPanel::editSourcePrimitive(Primitive *primitive) {
+    if (!primitive) return;
+    switch (primitive->primitiveType()) {
+    case PrimitiveType::Square:    addSquarePrimitiveSettings(primitive); break;
+    case PrimitiveType::Rectangle: addRectanglePrimitiveSettings(primitive); break;
+    case PrimitiveType::Circle:    addCirclePrimitiveSettings(primitive); break;
+    case PrimitiveType::Line:      addLinePrimitiveSettings(primitive); break;
+    case PrimitiveType::Polygon:   addPolygonPrimitiveSettings(primitive); break;
+    default: break;
+    }
+}
+
+void SettingsPanel::returnToDomainSettings() {
+    if (!editingDomain) return;
+    Domain *dom = editingDomain;
+    editingDomain = nullptr;
+    addDomainPrimitiveSettings(dom);
 }
 
 // ============================================================================
@@ -348,32 +421,38 @@ void SettingsPanel::addDomainPrimitiveSettings(Primitive *primitive) {
 
 void SettingsPanel::showMeshSettings(Mesh *mesh) {
     if (!mesh) return;
+    editingDomain = nullptr;
     currentMesh = mesh;
     clearGroupBox();
 
     addHeader("Сетка (МКР)", BuildAction::Mesh, "Построить сетку");
 
+    // Кнопка экспорта
     LosmocPushButton *exportBtn = new LosmocPushButton("Экспорт сетки", groupBox);
-    exportBtn->setObjectName("buildButton"); // Чтобы она была синей
+    exportBtn->setObjectName("buildButton");
     groupBoxLayout->addWidget(exportBtn, currentRow, 1);
     currentRow++;
     connect(exportBtn, &QPushButton::clicked, this, &SettingsPanel::exportMeshRequested);
 
-    addSpinRow("Шаг по X (dx)", mesh->getDx(), 0.001, 100.0, 3,
-               [mesh](double v) { mesh->setDx(v); });
-    addSpinRow("Шаг по Y (dy)", mesh->getDy(), 0.001, 100.0, 3,
-               [mesh](double v) { mesh->setDy(v); });
-    addInfoRow("Сетка построится по всем имеющимся расчётным областям.\n"
+    addSpinRow("Точек по X (nx)", mesh->getReqNx(), 2, 2000, 0,
+               [mesh](double v) { mesh->setReqNx((int)std::lround(v)); });
+    addSpinRow("Точек по Y (ny)", mesh->getReqNy(), 2, 2000, 0,
+               [mesh](double v) { mesh->setReqNy((int)std::lround(v)); });
+    addInfoRow("Шаг dx/dy вычисляется автоматически: "
+               "ширина_области / (nx−1), высота / (ny−1).\n"
+               "Минимум — 2 точки по каждой оси.\n"
                "Узлы внутри вырезанных отверстий будут исключены.");
 }
 
 void SettingsPanel::showDefaultSettings() {
+    editingDomain = nullptr;
     currentMesh = nullptr;
     clearGroupBox();
     addInfoRow("Панель настроек", Qt::AlignCenter);
 }
 
 void SettingsPanel::clearSettings() {
+    editingDomain = nullptr;
     currentMesh = nullptr;
     clearGroupBox();
     addInfoRow("Панель настроек", Qt::AlignCenter);

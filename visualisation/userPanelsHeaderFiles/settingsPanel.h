@@ -10,6 +10,7 @@
 #include <functional>
 
 class Mesh;
+class Domain;
 
 class SettingsPanel: public QWidget {
     Q_OBJECT
@@ -27,6 +28,7 @@ signals:
     void buildAllRequested();
     void meshBuildRequested();
     void exportMeshRequested();
+    void geometryChanged();   // <-- НОВОЕ: исходный примитив области изменён
 
 private:
     enum class BuildAction { None, Geometry, Mesh };
@@ -34,12 +36,13 @@ private:
     QGroupBox *groupBox;
     QGridLayout *groupBoxLayout;
     Mesh *currentMesh = nullptr;
-    int currentRow = 0;   // счётчик строк, чтобы не передавать &row в каждый метод
+    Domain *editingDomain = nullptr;  // <-- НОВОЕ: если != nullptr, редактируем часть этой области
+    int currentRow = 0;
 
     void setupUI();
     void clearGroupBox();
 
-    // --- Хелперы для построения UI ---
+    // --- Хелперы ---
     void addHeader(const QString &title,
                    BuildAction build = BuildAction::None,
                    const QString &buttonText = QString(),
@@ -55,14 +58,20 @@ private:
                     const QString &suffix = QString());
     void addInfoRow(const QString &text,
                     Qt::Alignment align = Qt::AlignLeft);
+    void addBackToDomainRow();        // <-- НОВОЕ
+    void notifySourceChanged();       // <-- НОВОЕ
 
-    // --- Конкретные типы настроек ---
+    // --- Конкретные типы ---
     void addSquarePrimitiveSettings(Primitive *primitive);
     void addRectanglePrimitiveSettings(Primitive *primitive);
     void addCirclePrimitiveSettings(Primitive *primitive);
     void addLinePrimitiveSettings(Primitive *primitive);
     void addPolygonPrimitiveSettings(Primitive *primitive);
     void addDomainPrimitiveSettings(Primitive *primitive);
+
+    // --- Редактирование исходных примитивов ---
+    void editSourcePrimitive(Primitive *primitive);
+    void returnToDomainSettings();
 };
 
 #endif // SETTINGSPANEL_H

@@ -7,16 +7,8 @@
 #include <QList>
 #include <QPointF>
 
-// Вершина (узел) на границе области
-struct Vertex {
-    QPointF pos;
-};
-
-// Ребро (сегмент), соединяющее две вершины по их индексам
-struct Edge {
-    int v1;
-    int v2;
-};
+struct Vertex { QPointF pos; };
+struct Edge { int v1; int v2; };
 
 class Domain : public Primitive {
     Q_OBJECT
@@ -29,12 +21,23 @@ public:
     QList<Vertex> getVertices() const { return vertices; }
     QList<Edge> getEdges() const { return edges; }
 
+    // --- Исходные примитивы (для редактирования) ---
+    void setSourcePrimitives(Primitive *base, const QList<Primitive*> &subs);
+    Primitive* getBasePrimitive() const { return basePrimitive; }
+    QList<Primitive*> getSubtractedPrimitives() const { return subtractedPrimitives; }
+
+    // Пересчитывает domainPath по текущим параметрам исходных примитивов
+    void rebuildPath();
+
 private:
     QPainterPath domainPath;
     QList<Vertex> vertices;
     QList<Edge> edges;
 
+    Primitive *basePrimitive = nullptr;
+    QList<Primitive*> subtractedPrimitives;
+
     void extractTopology(const QPainterPath &path);
 };
 
-#endif // DOMAIN_H
+#endif

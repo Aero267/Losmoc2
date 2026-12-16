@@ -11,6 +11,7 @@
 
 #include <QMainWindow>
 #include <QApplication>
+#include <QString>
 
 class Mesh;
 
@@ -46,18 +47,25 @@ private:
     SettingsPanel *settings;
     ItemsPanel *itemsPanel;
 
-    // Создание
-    void createMenu();
+    QString currentSection = "Geometry";
+
     void createToolBars();
+    void createMenu();
     void createCentralWidget();
     void createLeftPanel();
     void createCentralPanel();
     void createRightPanel();
     void setupConnections();
 
+    void saveProject(const QString &fileName);
+    void loadProject(const QString &fileName);
+
 private slots:
     void onBuildMesh();
     void onExportMesh();
+    void onSaveProject();
+    void onOpenProject();
+    void onNewProject();
 };
 
 #endif // MAINWINDOW_H

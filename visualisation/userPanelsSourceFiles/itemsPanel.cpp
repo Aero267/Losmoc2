@@ -11,8 +11,26 @@
 #include <QMenu>
 #include <QShortcut>
 #include <QMessageBox>
+#include <QIcon>
 #include <functional>
 #include <QVector>
+
+static QIcon defaultIconForPrimitive(Primitive *p) {
+    if (!p) return QIcon();
+    PrimitiveType t = p->primitiveType();
+    if (t == PrimitiveType::Domain) {
+        Domain *d = dynamic_cast<Domain*>(p);
+        if (d && d->getBasePrimitive()) t = d->getBasePrimitive()->primitiveType();
+    }
+    switch (t) {
+        case PrimitiveType::Square:    return QIcon("icons/geometry/square.png");
+        case PrimitiveType::Rectangle: return QIcon("icons/geometry/rectangle.png");
+        case PrimitiveType::Circle:    return QIcon("icons/geometry/circle.png");
+        case PrimitiveType::Line:      return QIcon("icons/geometry/line.png");
+        case PrimitiveType::Polygon:   return QIcon("icons/geometry/polygon.png");
+        default:                       return QIcon();
+    }
+}
 
 ItemsPanel::ItemsPanel(QWidget *parent):QWidget(parent){
     setupUI();
@@ -38,12 +56,10 @@ void ItemsPanel::setupUI(){
 
 void ItemsPanel::setupContextMenu(){
 
-    // Правый клик → «Удалить»
     itemsListWidget->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(itemsListWidget, &QListWidget::customContextMenuRequested,
             this, &ItemsPanel::showContextMenu);
 
-    // Delete на выделенном элементе
     QShortcut *deleteShortcut = new QShortcut(QKeySequence::Delete, itemsListWidget);
     connect(deleteShortcut, &QShortcut::activated,
             this, &ItemsPanel::deleteSelectedPrimitive);
@@ -53,7 +69,6 @@ void ItemsPanel::showContextMenu(const QPoint &pos){
     QListWidgetItem *item = itemsListWidget->itemAt(pos);
     if (!item) return;
 
-    // Явно подсвечиваем элемент, по которому кликнули
     itemsListWidget->setCurrentItem(item);
 
     QMenu menu(this);
@@ -76,7 +91,6 @@ void ItemsPanel::deletePrimitive(QListWidgetItem *item){
     int index = itemsListWidget->row(item);
     if (index < 0 || index >= geometryItemsList.size()) return;
 
-    // Подтверждение удаления
     Primitive *toDelete = geometryItemsList[index];
     const QString name = toDelete->getLabel();
 
@@ -85,7 +99,7 @@ void ItemsPanel::deletePrimitive(QListWidgetItem *item){
         "Удаление примитива",
         QString("Удалить «%1»?").arg(name),
         QMessageBox::Yes | QMessageBox::No,
-        QMessageBox::No                // по умолчанию — «Нет» (безопасно от случайного Enter)
+        QMessageBox::No
     );
 
     if (answer != QMessageBox::Yes) return;
@@ -120,7 +134,7 @@ void ItemsPanel::updateListWidget(){
     if(geometryItemsList.size() != 0)
         for(int i = 0; i < geometryItemsList.size(); i++){
             QListWidgetItem *item = itemsListWidget->item(i);
-            if (item) // <--- ДОБАВИТЬ ЭТУ ПРОВЕРКУ
+            if (item)
                 item->setText(geometryItemsList[i]->getLabel());
         }
 }
@@ -128,13 +142,12 @@ void ItemsPanel::updateListWidget(){
 void ItemsPanel::changePrimitiveName(QListWidgetItem *item){
     if (!item) return;
     int index = itemsListWidget->row(item);
-    if (index < 0 || index >= geometryItemsList.size()) return;   // защита
+    if (index < 0 || index >= geometryItemsList.size()) return;
     geometryItemsList[index]->setLabel(item->text());
 }
 
 void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon) {
 
-    // Таблица фабрик: имя на тулбаре → тип → конструктор
     struct Factory {
         QString typeName;
         PrimitiveType type;
@@ -157,7 +170,6 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon) {
     for (const Factory &f : factories) {
         if (f.typeName != text) continue;
 
-        // Считаем существующие примитивы этого типа для имени «N+1»
         int count = 0;
         for (Primitive *p : geometryItemsList)
             if (p->primitiveType() == f.type) count++;
@@ -172,9 +184,6 @@ void ItemsPanel::addPrimitive(const QString &text, const QIcon &icon) {
         itemsListWidget->setCurrentItem(item);
         return;
     }
-
-    // Сюда попадаем, если с тулбара пришёл неизвестный text
-    // (например, если добавите кнопку без записи в таблице).
 }
 
 void ItemsPanel::itemIsChecked(QListWidgetItem *current, QListWidgetItem *previous){
@@ -205,69 +214,66 @@ void ItemsPanel::performSubtractOperation() {
     Primitive *p1 = geometryItemsList[index1];
     Primitive *p2 = geometryItemsList[index2];
 
-    if (p1->primitiveType() == PrimitiveType::Line || p2->primitiveType() == PrimitiveType::Line) {
+    if (p1->primitiveType() == PrimitiveType::Line ||
+        p2->primitiveType() == PrimitiveType::Line) {
         QMessageBox::warning(this, "Ошибка", "Линии не имеют площади.");
+        return;
+    }
+
+    if (p1->primitiveType() == PrimitiveType::Domain &&
+        p2->primitiveType() == PrimitiveType::Domain) {
+        QMessageBox::warning(this, "Ошибка",
+            "Вычитание области из области пока не поддерживается.");
         return;
     }
 
     QPainterPath path1 = p1->getPath();
     QPainterPath path2 = p2->getPath();
-
     if (path1.isEmpty() || path2.isEmpty()) {
         QMessageBox::warning(this, "Ошибка",
             "Одна из фигур имеет нулевую площадь. Задайте размеры и нажмите Build all.");
         return;
     }
 
-    // Определяем Базу (из чего вычитаем) и Вычитаемое
     Primitive *base = nullptr;
     Primitive *subtrahend = nullptr;
     QString newDomainName;
 
-    // Если одна из фигур — Область, то именно она является базой
-    if (p1->primitiveType() == PrimitiveType::Domain && p2->primitiveType() != PrimitiveType::Domain) {
-        base = p1;
-        subtrahend = p2;
-        newDomainName = p1->getLabel(); // Наследуем имя области
-    }
-    else if (p2->primitiveType() == PrimitiveType::Domain && p1->primitiveType() != PrimitiveType::Domain) {
-        base = p2;
-        subtrahend = p1;
+    if (p1->primitiveType() == PrimitiveType::Domain) {
+        base = p1; subtrahend = p2;
+        newDomainName = p1->getLabel();
+    } else if (p2->primitiveType() == PrimitiveType::Domain) {
+        base = p2; subtrahend = p1;
         newDomainName = p2->getLabel();
-    }
-    else {
-        // Если обе фигуры Области (или обе простые), вычитаем меньшую из большей
+    } else {
         QRectF bb1 = path1.boundingRect();
         QRectF bb2 = path2.boundingRect();
         double area1 = bb1.width() * bb1.height();
         double area2 = bb2.width() * bb2.height();
-
         base       = (area1 >= area2) ? p1 : p2;
         subtrahend = (area1 >= area2) ? p2 : p1;
-
-        if (base->primitiveType() == PrimitiveType::Domain) {
-            newDomainName = base->getLabel();
-        }
     }
 
-    // Увеличиваем фигуры в 1000 раз перед вычитанием,
-    // чтобы Qt сгенерировал очень много точек и круг остался кругом, а не октагоном.
-    QTransform scaleUp;
-    scaleUp.scale(1000.0, 1000.0);
-    QTransform scaleDown;
-    scaleDown.scale(0.001, 0.001);
+    Primitive *newBase = nullptr;
+    QList<Primitive*> newSubs;
 
-    QPainterPath result = scaleDown.map(
-        scaleUp.map(base->getPath()).subtracted(scaleUp.map(subtrahend->getPath()))
-    );
+    if (base->primitiveType() == PrimitiveType::Domain) {
+        Domain *baseDom = dynamic_cast<Domain*>(base);
+        newBase = baseDom->getBasePrimitive();
+        newSubs = baseDom->getSubtractedPrimitives();
 
-    if (result.isEmpty()) {
-        QMessageBox::warning(this, "Ошибка",
-            "Результат вычитания пуст (фигура полностью перекрыла область?).");
+        if (newBase) newBase->setParent(nullptr);
+        for (Primitive *s : newSubs) if (s) s->setParent(nullptr);
+    } else {
+        newBase = base;
+    }
+    newSubs.append(subtrahend);
+
+    if (!newBase || newBase->getPath().isEmpty()) {
+        QMessageBox::warning(this, "Ошибка", "Базовая фигура пуста.");
         return;
     }
 
-    // Если имя не унаследовано от старой области, генерируем новое
     if (newDomainName.isEmpty()) {
         int domainCount = 0;
         for (Primitive *p : geometryItemsList)
@@ -275,9 +281,16 @@ void ItemsPanel::performSubtractOperation() {
         newDomainName = QString("Область %1").arg(domainCount + 1);
     }
 
-    Domain *newDomain = new Domain(newDomainName, result);
+    Domain *newDomain = new Domain(newDomainName, QPainterPath());
+    newDomain->setSourcePrimitives(newBase, newSubs);
+    newDomain->rebuildPath();
 
-    // Удаляем старые примитивы, добавляем новую область
+    if (newDomain->getPath().isEmpty()) {
+        QMessageBox::warning(this, "Ошибка", "Результат вычитания пуст.");
+        delete newDomain;
+        return;
+    }
+
     itemsListWidget->blockSignals(true);
 
     int highIndex = qMax(index1, index2);
@@ -285,15 +298,14 @@ void ItemsPanel::performSubtractOperation() {
 
     Primitive *old1 = geometryItemsList.takeAt(highIndex);
     delete itemsListWidget->takeItem(highIndex);
-    old1->deleteLater();
 
     Primitive *old2 = geometryItemsList.takeAt(lowIndex);
     delete itemsListWidget->takeItem(lowIndex);
-    old2->deleteLater();
+
+    if (old1 && old1->primitiveType() == PrimitiveType::Domain) old1->deleteLater();
+    if (old2 && old2->primitiveType() == PrimitiveType::Domain) old2->deleteLater();
 
     geometryItemsList.append(newDomain);
-
-    // Наследуем иконку от базовой фигуры
     itemIcons.insert(newDomain, itemIcons.value(base));
 
     QListWidgetItem *newItem = new QListWidgetItem(newDomain->getLabel());
@@ -302,8 +314,8 @@ void ItemsPanel::performSubtractOperation() {
 
     itemsListWidget->blockSignals(false);
 
-    itemsListWidget->setCurrentItem(newItem); // вызовет itemIsChecked → настройки
-    emit primitivesChanged();                  // пересоберет графику
+    itemsListWidget->setCurrentItem(newItem);
+    emit primitivesChanged();
 }
 
 void ItemsPanel::onListSelectionChanged() {
@@ -318,7 +330,7 @@ void ItemsPanel::onListSelectionChanged() {
 }
 
 void ItemsPanel::selectPrimitives(const QList<Primitive*> &primitives) {
-    itemsListWidget->blockSignals(true); // Блокируем сигналы, чтобы избежать зацикливания
+    itemsListWidget->blockSignals(true);
     itemsListWidget->clearSelection();
     for (Primitive *p : primitives) {
         int index = geometryItemsList.indexOf(p);
@@ -328,7 +340,6 @@ void ItemsPanel::selectPrimitives(const QList<Primitive*> &primitives) {
     }
     itemsListWidget->blockSignals(false);
 
-    // Обновляем панель настроек на последний выбранный элемент
     if (!primitives.isEmpty()) {
         int idx = geometryItemsList.indexOf(primitives.last());
         if (idx >= 0) itemsListWidget->setCurrentRow(idx);
@@ -340,20 +351,42 @@ void ItemsPanel::setActiveSection(const QString &section) {
     itemsListWidget->clear();
 
     if (section == "Geometry") {
-        // Восстанавливаем список из сохраненных данных
         for (Primitive *p : geometryItemsList) {
-            QIcon icon = itemIcons.value(p); // Берем сохраненную иконку
+            QIcon icon = itemIcons.value(p);
             QListWidgetItem *item = new QListWidgetItem(icon, p->getLabel());
             item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
             itemsListWidget->addItem(item);
         }
     }
-    // Если section == "Mesh", список остается пустым.
 
     itemsListWidget->blockSignals(false);
 
-    // Сбрасываем панель настроек на дефолтную при смене раздела
     emit noPrimitiveSelected();
+}
+
+void ItemsPanel::clearPrimitives() {
+    itemsListWidget->blockSignals(true);
+    qDeleteAll(geometryItemsList);
+    geometryItemsList.clear();
+    itemIcons.clear();
+    itemsListWidget->clear();
+    itemsListWidget->blockSignals(false);
+}
+
+void ItemsPanel::loadPrimitives(const QList<Primitive*> &prims) {
+    clearPrimitives();
+    itemsListWidget->blockSignals(true);
+    for (Primitive *p : prims) {
+        if (!p) continue;
+        geometryItemsList.append(p);
+        QIcon icon = defaultIconForPrimitive(p);
+        itemIcons.insert(p, icon);
+        QListWidgetItem *item = new QListWidgetItem(icon, p->getLabel());
+        item->setFlags(Qt::ItemIsEditable | Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        itemsListWidget->addItem(item);
+    }
+    itemsListWidget->blockSignals(false);
+    emit primitivesChanged();
 }
 
 ItemsPanel::~ItemsPanel() {

@@ -1,5 +1,5 @@
 #include "meshGenerator.h"
-
+#include "..\\geometryModule\\header\\domain.h"
 
 #include <QPainterPath>
 #include <cmath>
@@ -32,32 +32,35 @@ MeshGenerator::Result MeshGenerator::generate(Mesh &mesh,
         return r;
     }
 
-    // 3. Проверка шага и размерности
-    const double dx = mesh.getDx();
-    const double dy = mesh.getDy();
-    if (dx <= 0 || dy <= 0) {
-        r.error = "Шаг сетки dx/dy должен быть положительным.";
+    // 3. Проверка количества точек
+    const int nx = mesh.getReqNx();
+    const int ny = mesh.getReqNy();
+    if (nx < 2 || ny < 2) {
+        r.error = "Количество точек по каждой оси должно быть не меньше 2.";
         return r;
     }
 
-    const int nx = (int)std::ceil(bbox.width()  / dx) + 1;
-    const int ny = (int)std::ceil(bbox.height() / dy) + 1;
-
     if ((qint64)nx * ny > 500000) {
         r.error = QString("Ожидается %1 узлов — больше 500 000.\n"
-                          "Увеличьте шаг dx/dy или уменьшите область.")
+                          "Уменьшите количество точек по X или Y.")
                     .arg((qint64)nx * ny);
         return r;
     }
 
-    // 4. Создаём сетку (левый-верхний угол bbox в scene-координатах)
-    mesh.resize(nx, ny, bbox.left(), bbox.top());
+    // 4. Шаг вычисляется из размеров области и количества ячеек
+    //    (ячеечная схема: nx ячеек, dx = ширина / nx)
+    const double dx = bbox.width()  / nx;
+    const double dy = bbox.height() / ny;
+    if (dx <= 0 || dy <= 0) {
+        r.error = "Область имеет нулевой размер по X или Y.";
+        return r;
+    }
 
-    // 5. Заполняем флаг isActive
-    // 6. Заполняем isActive
+    // 5. Создаём сетку (левый-верхний угол bbox в scene-координатах)
+    mesh.resize(nx, ny, bbox.left(), bbox.top(), dx, dy);
+
+    // 6. Заполняем isActive (с допуском на границах)
     int activeCount = 0, inactiveCount = 0;
-
-    // Допуск на погрешность вычислений с плавающей точкой (1 мм)
     const double eps = 1e-3;
 
     for (int i = 0; i < nx; ++i) {
@@ -68,9 +71,6 @@ MeshGenerator::Result MeshGenerator::generate(Mesh &mesh,
             bool active = false;
             for (Primitive *d : domains) {
                 QPainterPath path = d->getPath();
-
-                // Проверяем саму точку и 4 соседние микро-точки.
-                // Если хотя бы одна внутри — узел активен.
                 if (path.contains(QPointF(n->x, n->y)) ||
                     path.contains(QPointF(n->x - eps, n->y)) ||
                     path.contains(QPointF(n->x + eps, n->y)) ||

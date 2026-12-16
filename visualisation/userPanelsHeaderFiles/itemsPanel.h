@@ -6,19 +6,24 @@
 
 #include <QWidget>
 #include <QPoint>
+#include <QList>
+#include <QHash>
 
 class ItemsPanel: public QWidget{
     Q_OBJECT
 public:
     ItemsPanel(QWidget *parent = nullptr);
-
-    QList<Primitive*> getAllPrimitives() const { return geometryItemsList; }
     ~ItemsPanel() override;
 
+    QList<Primitive*> getAllPrimitives() const { return geometryItemsList; }
+
+    void loadPrimitives(const QList<Primitive*> &prims);
+    void clearPrimitives();
+
 signals:
-    void primitiveIsChecked(Primitive *primitive);
-    void primitivesChanged();       // для авто-пересборки графики
-    void noPrimitiveSelected();     // для очистки панели настроек
+        void primitiveIsChecked(Primitive *primitive);
+    void primitivesChanged();
+    void noPrimitiveSelected();
     void listSelectionChanged(const QList<Primitive*> &selectedPrimitives);
 
 public slots:
