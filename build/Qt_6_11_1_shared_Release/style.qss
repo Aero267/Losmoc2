@@ -1,0 +1,181 @@
+/* --- Глобальные настройки --- */
+QWidget {
+    background-color: #f5f5f5;
+    color: #1e1e1e;
+    font-family: "Segoe UI", "Roboto", Arial, sans-serif;
+    font-size: 13px;
+}
+
+/* --- Заголовки панелей --- */
+QLabel[cssClass="header"] {
+    font-size: 18px;
+    font-weight: 600;
+    color: #000000;
+    padding: 10px 0px;
+}
+
+/* Делаем фон обычных подписей прозрачным, чтобы не было серых квадратов */
+QLabel {
+    background-color: transparent;
+}
+
+/* --- Кнопки --- */
+QPushButton {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    border-radius: 4px;
+    padding: 6px 12px;
+    color: #1e1e1e;
+}
+QPushButton:hover {
+    background-color: #e8f0fe;
+    border-color: #0e639c;
+}
+QPushButton:pressed {
+    background-color: #d0e0f0;
+}
+
+/* Акцентная кнопка "Построить" */
+QPushButton#buildButton {
+    background-color: #0e639c;
+    border: 1px solid #0e639c;
+    color: #ffffff;
+    font-weight: bold;
+}
+QPushButton#buildButton:hover {
+    background-color: #1177bb;
+    border-color: #1177bb;
+}
+QPushButton#buildButton:pressed {
+    background-color: #0d5284;
+}
+
+/* Состояние нажатой (активной) кнопки */
+QPushButton:checked {
+    background-color: #0e639c;
+    color: #ffffff;
+    border: 1px solid #0e639c;
+}
+QPushButton:checked:hover {
+    background-color: #1177bb;
+}
+
+/* --- Поля ввода --- */
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    border-radius: 3px;
+    padding: 4px;
+    color: #1e1e1e;
+    selection-background-color: #0e639c;
+    selection-color: #ffffff;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
+    border: 1px solid #0e639c;
+}
+
+/* Эффект при наведении на кнопку */
+QComboBox::drop-down:hover {
+    background-color: #e8f0fe;
+}
+QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    selection-background-color: #0e639c;
+    selection-color: #ffffff;
+    color: #1e1e1e;
+}
+
+/* --- Списки --- */
+QListWidget {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    border-radius: 4px;
+    outline: none;
+}
+QListWidget::item {
+    padding: 6px;
+    border-bottom: 1px solid #eeeeee;
+}
+QListWidget::item:selected {
+    background-color: #cce4f7;
+    color: #1e1e1e;
+}
+QListWidget::item:hover {
+    background-color: #f0f0f0;
+}
+
+/* --- Панели инструментов --- */
+QToolBar {
+    background-color: #e8e8e8;
+    border: none;
+    spacing: 4px;
+    padding: 4px;
+}
+QToolButton {
+    background-color: transparent;
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: #1e1e1e;
+}
+QToolButton:hover {
+    background-color: #d0d0d0;
+}
+QToolButton:checked {
+    background-color: #0e639c;
+    color: #ffffff;
+}
+
+/* --- Меню --- */
+QMenuBar {
+    background-color: #e8e8e8;
+    color: #1e1e1e;
+}
+QMenuBar::item:selected {
+    background-color: #d0d0d0;
+}
+QMenu {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+}
+QMenu::item:selected {
+    background-color: #0e639c;
+    color: #ffffff;
+}
+
+/* --- Прочее --- */
+QGroupBox {
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    margin-top: 15px;
+    padding-top: 15px;
+    background-color: #ffffff;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 0 5px;
+    color: #1e1e1e;
+}
+QTextEdit {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    color: #1e1e1e;
+}
+QSplitter::handle {
+    background-color: #f5f5f5;
+}
+
+/* Кнопка сброса вида на графике */
+QToolButton#zoomExtentsBtn {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+    border-radius: 4px;
+}
+QToolButton#zoomExtentsBtn:hover {
+    background-color: #e8f0fe;
+    border-color: #0e639c;
+}
+QToolButton#zoomExtentsBtn:pressed {
+    background-color: #d0e0f0;
+}
